@@ -43,6 +43,9 @@ install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/$APP_N
 if [[ -d "$ROOT_DIR/Resources/Themes" ]]; then
     cp -R "$ROOT_DIR/Resources/Themes" "$RESOURCES_DIR/Themes"
 fi
+if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
+    cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 if security find-identity -v -p codesigning | grep -q "$CERT_NAME"; then
     echo "🔏 Signing with persistent certificate '$CERT_NAME'..."

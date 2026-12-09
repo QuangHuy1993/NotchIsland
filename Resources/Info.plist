@@ -8,6 +8,8 @@
     <string>NotchIsland</string>
     <key>CFBundleExecutable</key>
     <string>NotchIsland</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.quanghuy.NotchIsland</string>
     <key>CFBundleInfoDictionaryVersion</key>
