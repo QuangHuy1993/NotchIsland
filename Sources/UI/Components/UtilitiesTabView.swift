@@ -39,16 +39,47 @@ struct UtilitiesTabView: View {
     // MARK: - Compact Pill Size Slider
 
     private func pillSizeSliderRow(appState: AppState) -> some View {
-        let bounds = AppState.compactPillScaleRange
-        let span = bounds.upperBound - bounds.lowerBound
-        let ratio = min(max((appState.compactPillScale - bounds.lowerBound) / span, 0), 1)
+        HStack(spacing: 10) {
+            compactDimensionSlider(
+                icon: "arrow.left.and.right",
+                label: "Dài",
+                value: Binding(
+                    get: { appState.compactPillScale },
+                    set: { appState.compactPillScale = $0 }
+                ),
+                range: AppState.compactPillScaleRange
+            )
 
-        return HStack(spacing: 8) {
-            Image(systemName: "capsule.portrait.topthird.inset.filled")
-                .font(.system(size: 10.5, weight: .semibold))
+            compactDimensionSlider(
+                icon: "arrow.up.and.down",
+                label: "Dày",
+                value: Binding(
+                    get: { appState.compactPillHeightScale },
+                    set: { appState.compactPillHeightScale = $0 }
+                ),
+                range: AppState.compactPillHeightScaleRange
+            )
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(palette.cardFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func compactDimensionSlider(
+        icon: String,
+        label: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) -> some View {
+        let span = range.upperBound - range.lowerBound
+        let ratio = min(max((value.wrappedValue - range.lowerBound) / span, 0), 1)
+
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 9.5, weight: .semibold))
                 .foregroundStyle(palette.secondaryTextColor)
 
-            Text("Cỡ viên thuốc")
+            Text(label)
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(palette.primaryTextColor.opacity(0.9))
 
@@ -87,23 +118,20 @@ struct UtilitiesTabView: View {
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            let t = min(max(Double(value.location.x / trackWidth), 0), 1)
-                            appState.compactPillScale = bounds.lowerBound + t * span
+                        .onChanged { drag in
+                            let t = min(max(Double(drag.location.x / trackWidth), 0), 1)
+                            value.wrappedValue = range.lowerBound + t * span
                         }
                 )
             }
             .frame(height: 15)
 
-            Text("\(Int((appState.compactPillScale * 100).rounded()))%")
-                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+            Text("\(Int((value.wrappedValue * 100).rounded()))%")
+                .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
                 .foregroundStyle(palette.secondaryTextColor)
                 .contentTransition(.numericText())
-                .frame(width: 34, alignment: .trailing)
+                .frame(width: 31, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(palette.cardFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     // MARK: - Quick Utilities Row (Keep Awake + Quick Scratchpad)

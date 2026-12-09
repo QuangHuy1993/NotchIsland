@@ -65,11 +65,13 @@ struct NotchGeometry: Sendable, Equatable {
     static func from(
         screen: NotchScreenDescriptor,
         externalPlacement: ExternalDisplayPlacement = .belowMenuBar,
-        compactPillScale: Double = 1.0
+        compactPillScale: Double = 1.0,
+        compactPillHeightScale: Double = 1.0
     ) -> NotchGeometry {
         let safeScreenWidth = max(screen.frame.width, 320)
         let safeScreenHeight = max(screen.frame.height, 240)
         let scale = CGFloat(min(max(compactPillScale, 0.75), 1.65))
+        let hScale = CGFloat(min(max(compactPillHeightScale, 0.85), 1.80))
 
         let computedNotchWidth: CGFloat? = {
             guard screen.safeAreaTop > 0,
@@ -90,8 +92,8 @@ struct NotchGeometry: Sendable, Equatable {
             ? min(notchSize.width + compactSidePadding * scale, safeScreenWidth - 32)
             : min(244 * scale, safeScreenWidth - 32)
         let compactHeight: CGFloat = hasNotch
-            ? notchSize.height
-            : min(max(22, notchSize.height * (0.88 + 0.12 * scale)), 32)
+            ? min(max(notchSize.height, notchSize.height * hScale), 48)
+            : min(max(20, notchSize.height * hScale), 46)
         let compactSize = CGSize(width: max(164, compactWidth), height: compactHeight)
 
         let idealHeight: CGFloat = hasNotch ? 236 : 224

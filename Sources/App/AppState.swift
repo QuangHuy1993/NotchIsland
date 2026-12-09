@@ -35,9 +35,11 @@ final class AppState {
         static let externalPlacement = "notchisland.display.externalPlacement"
         static let displayMode = "notchisland.display.mode"
         static let compactPillScale = "notchisland.display.compactPillScale"
+        static let compactPillHeightScale = "notchisland.display.compactPillHeightScale"
     }
 
     static let compactPillScaleRange: ClosedRange<Double> = 0.75...1.65
+    static let compactPillHeightScaleRange: ClosedRange<Double> = 0.85...1.80
 
     // MARK: - Properties
 
@@ -61,15 +63,27 @@ final class AppState {
         }
     }
 
-    /// User-configurable scale multiplier for the compact pill size (`0.75...1.65`).
+    /// User-configurable width scale multiplier for the compact pill (`0.75...1.65`).
     var compactPillScale: Double {
         didSet {
-            let clamped = Self.clampPillScale(compactPillScale)
+            let clamped = Self.clamp(compactPillScale, to: Self.compactPillScaleRange)
             if clamped != compactPillScale {
                 compactPillScale = clamped
                 return
             }
             userDefaults.set(clamped, forKey: DefaultsKey.compactPillScale)
+        }
+    }
+
+    /// User-configurable height/thickness scale multiplier for the compact pill (`0.85...1.80`).
+    var compactPillHeightScale: Double {
+        didSet {
+            let clamped = Self.clamp(compactPillHeightScale, to: Self.compactPillHeightScaleRange)
+            if clamped != compactPillHeightScale {
+                compactPillHeightScale = clamped
+                return
+            }
+            userDefaults.set(clamped, forKey: DefaultsKey.compactPillHeightScale)
         }
     }
 
@@ -87,11 +101,13 @@ final class AppState {
         }
         self.displayMode = DisplaySelectionMode.from(storageValue: userDefaults.string(forKey: DefaultsKey.displayMode))
         let storedScale = userDefaults.object(forKey: DefaultsKey.compactPillScale) as? Double ?? 1.1
-        self.compactPillScale = Self.clampPillScale(storedScale)
+        self.compactPillScale = Self.clamp(storedScale, to: Self.compactPillScaleRange)
+        let storedHeightScale = userDefaults.object(forKey: DefaultsKey.compactPillHeightScale) as? Double ?? 1.05
+        self.compactPillHeightScale = Self.clamp(storedHeightScale, to: Self.compactPillHeightScaleRange)
     }
 
-    private static func clampPillScale(_ value: Double) -> Double {
-        min(max(value, compactPillScaleRange.lowerBound), compactPillScaleRange.upperBound)
+    private static func clamp(_ value: Double, to range: ClosedRange<Double>) -> Double {
+        min(max(value, range.lowerBound), range.upperBound)
     }
 
     // MARK: - Public Methods

@@ -92,7 +92,8 @@ final class NotchWindowController {
         let geometry = NotchGeometry.from(
             screen: screen.notchDescriptor,
             externalPlacement: appState.externalPlacement,
-            compactPillScale: appState.compactPillScale
+            compactPillScale: appState.compactPillScale,
+            compactPillHeightScale: appState.compactPillHeightScale
         )
         currentGeometry = geometry
 
@@ -160,7 +161,8 @@ final class NotchWindowController {
         let geometry = NotchGeometry.from(
             screen: screen.notchDescriptor,
             externalPlacement: appState.externalPlacement,
-            compactPillScale: appState.compactPillScale
+            compactPillScale: appState.compactPillScale,
+            compactPillHeightScale: appState.compactPillHeightScale
         )
         currentGeometry = geometry
 
@@ -342,6 +344,7 @@ final class NotchWindowController {
             _ = appState.externalPlacement
             _ = appState.displayMode
             _ = appState.compactPillScale
+            _ = appState.compactPillHeightScale
             if let geometry = currentGeometry {
                 hostingView?.interactiveRect = geometry.interactiveRect(isExpanded: expanded)
                 updateMousePassthrough(at: NSEvent.mouseLocation)

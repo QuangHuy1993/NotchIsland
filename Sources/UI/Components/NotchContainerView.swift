@@ -58,11 +58,13 @@ struct NotchContainerView: View {
     }
 
     private var topCornerRadius: CGFloat {
-        geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 14 : 8) : (appState.isNotchExpanded ? 22 : 16)
+        let pillRadius = min(22, geometry.compactSize.height / 2)
+        return geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 14 : 8) : (appState.isNotchExpanded ? 22 : pillRadius)
     }
 
     private var bottomCornerRadius: CGFloat {
-        appState.isNotchExpanded ? 24 : (geometry.hasPhysicalNotch ? 12 : 16)
+        let pillRadius = min(22, geometry.compactSize.height / 2)
+        return appState.isNotchExpanded ? 24 : (geometry.hasPhysicalNotch ? 12 : pillRadius)
     }
 
     private var topInset: CGFloat {
@@ -201,13 +203,17 @@ struct NotchContainerView: View {
     private var compactContent: some View {
         let hasDeco = themeManager.leftCompactImage() != nil
         let sidePad: CGFloat = geometry.hasPhysicalNotch ? 10 : (hasDeco ? 21 : 10)
+        let hScale = CGFloat(appState.compactPillHeightScale)
+        let fontSize = min(max(9.5 * (0.94 + (hScale - 1.0) * 0.28), 8.8), 12.0)
+        let artSize = min(max(16 * (0.94 + (hScale - 1.0) * 0.35), 14), 22)
+        let titleMaxWidth = 76 * CGFloat(appState.compactPillScale)
 
         return HStack(spacing: 6) {
             // Left ear: Active HUD OR Now Playing OR Pomodoro OR tiny CPU/RAM stats
             Group {
                 if let hud = hudManager.activeHUD {
                     Label("\(Int((hud.kind.normalizedLevel * 100).rounded()))%", systemImage: hud.kind.symbolName)
-                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
                         .foregroundStyle(palette.accentColor)
                 } else if let track = mediaManager.currentTrack {
                     HStack(spacing: 5) {
@@ -215,20 +221,20 @@ struct NotchContainerView: View {
                             Image(nsImage: art)
                                 .resizable()
                                 .scaledToFill()
-                                .frame(width: 16, height: 16)
+                                .frame(width: artSize, height: artSize)
                                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         } else {
                             Image(systemName: track.source == .youtubeMusic ? "music.note" : "play.fill")
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: fontSize, weight: .semibold))
                                 .foregroundStyle(palette.accentColor)
                         }
 
                         if !geometry.hasPhysicalNotch {
                             Text(track.title)
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .font(.system(size: fontSize, weight: .semibold))
                                 .foregroundStyle(palette.primaryTextColor)
                                 .lineLimit(1)
-                                .frame(maxWidth: 76, alignment: .leading)
+                                .frame(maxWidth: titleMaxWidth, alignment: .leading)
                         }
 
                         AudioVisualizerView(
@@ -241,15 +247,15 @@ struct NotchContainerView: View {
                     }
                 } else if pomodoroManager.state == .running {
                     Label(pomodoroManager.formattedRemaining(), systemImage: "timer")
-                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
                         .foregroundStyle(palette.accentColor)
                 } else if keepAwakeManager.isActive {
                     Label("Awake", systemImage: "cup.and.saucer.fill")
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(palette.accentColor)
                 } else {
                     Text(String(format: "C %.0f%% · %.0fG", statsManager.snapshot.cpuUsagePercent, statsManager.snapshot.memoryUsedGB))
-                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                        .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
                         .foregroundStyle(palette.secondaryTextColor)
                         .lineLimit(1)
                 }
@@ -264,7 +270,7 @@ struct NotchContainerView: View {
 
             // Right ear: Compact Clock & Lunar Date
             Text("\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)")
-                .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
                 .foregroundStyle(palette.primaryTextColor)
                 .contentTransition(.numericText())
                 .lineLimit(1)
