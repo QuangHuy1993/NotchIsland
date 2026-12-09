@@ -48,6 +48,11 @@ struct Phase1Tests {
 
         #expect(DisplaySelectionMode.from(storageValue: "named:DELL U2422H") == .named("DELL U2422H"))
         #expect(DisplaySelectionMode.from(storageValue: nil) == .followMouse)
+
+        let small = NotchGeometry.from(screen: descriptor, compactPillScale: 0.75)
+        let large = NotchGeometry.from(screen: descriptor, compactPillScale: 1.50)
+        #expect(large.compactSize.width > small.compactSize.width)
+        #expect(large.compactSize.height >= small.compactSize.height)
     }
 
     @Test("Handles degenerate and narrow screen dimensions without NaN or negative sizes")

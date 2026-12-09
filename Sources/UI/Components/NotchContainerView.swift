@@ -50,8 +50,9 @@ struct NotchContainerView: View {
             return geometry.expandedSize
         }
         if !geometry.hasPhysicalNotch && mediaManager.currentTrack == nil {
-            // Snug compact pill when no music is playing on external monitors (no wasted middle gap).
-            return CGSize(width: 178, height: geometry.compactSize.height)
+            // Snug compact pill when no music is playing on external monitors, scaled by user preference.
+            let snugWidth = min(186 * CGFloat(appState.compactPillScale), geometry.compactSize.width)
+            return CGSize(width: max(150, snugWidth), height: geometry.compactSize.height)
         }
         return geometry.compactSize
     }
@@ -316,6 +317,7 @@ struct NotchContainerView: View {
                     bluetoothManager: bluetoothManager,
                     keepAwakeManager: keepAwakeManager,
                     quickNoteManager: quickNoteManager,
+                    appState: appState,
                     updater: updater,
                     palette: palette,
                     onBeginTextEditing: { onSetKeyFocus?(true) },

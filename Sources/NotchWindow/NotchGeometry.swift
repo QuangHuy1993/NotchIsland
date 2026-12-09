@@ -64,10 +64,12 @@ struct NotchGeometry: Sendable, Equatable {
     /// - Returns: A validated `NotchGeometry` with non-negative, non-NaN dimensions.
     static func from(
         screen: NotchScreenDescriptor,
-        externalPlacement: ExternalDisplayPlacement = .belowMenuBar
+        externalPlacement: ExternalDisplayPlacement = .belowMenuBar,
+        compactPillScale: Double = 1.0
     ) -> NotchGeometry {
         let safeScreenWidth = max(screen.frame.width, 320)
         let safeScreenHeight = max(screen.frame.height, 240)
+        let scale = CGFloat(min(max(compactPillScale, 0.75), 1.65))
 
         let computedNotchWidth: CGFloat? = {
             guard screen.safeAreaTop > 0,
@@ -85,11 +87,14 @@ struct NotchGeometry: Sendable, Equatable {
         )
 
         let compactWidth = hasNotch
-            ? min(notchSize.width + compactSidePadding, safeScreenWidth - 32)
-            : min(244, safeScreenWidth - 32)
-        let compactSize = CGSize(width: max(164, compactWidth), height: notchSize.height)
+            ? min(notchSize.width + compactSidePadding * scale, safeScreenWidth - 32)
+            : min(244 * scale, safeScreenWidth - 32)
+        let compactHeight: CGFloat = hasNotch
+            ? notchSize.height
+            : min(max(22, notchSize.height * (0.88 + 0.12 * scale)), 32)
+        let compactSize = CGSize(width: max(164, compactWidth), height: compactHeight)
 
-        let idealHeight: CGFloat = hasNotch ? 224 : 206
+        let idealHeight: CGFloat = hasNotch ? 236 : 224
         let expandedWidth = min(idealExpandedWidth, safeScreenWidth - 32)
         let expandedHeight = min(idealHeight, safeScreenHeight * 0.45)
         let expandedSize = CGSize(

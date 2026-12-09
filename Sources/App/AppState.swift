@@ -34,7 +34,10 @@ final class AppState {
     private enum DefaultsKey {
         static let externalPlacement = "notchisland.display.externalPlacement"
         static let displayMode = "notchisland.display.mode"
+        static let compactPillScale = "notchisland.display.compactPillScale"
     }
+
+    static let compactPillScaleRange: ClosedRange<Double> = 0.75...1.65
 
     // MARK: - Properties
 
@@ -58,6 +61,18 @@ final class AppState {
         }
     }
 
+    /// User-configurable scale multiplier for the compact pill size (`0.75...1.65`).
+    var compactPillScale: Double {
+        didSet {
+            let clamped = Self.clampPillScale(compactPillScale)
+            if clamped != compactPillScale {
+                compactPillScale = clamped
+                return
+            }
+            userDefaults.set(clamped, forKey: DefaultsKey.compactPillScale)
+        }
+    }
+
     private let userDefaults: UserDefaults
 
     // MARK: - Lifecycle
@@ -71,6 +86,12 @@ final class AppState {
             self.externalPlacement = .belowMenuBar
         }
         self.displayMode = DisplaySelectionMode.from(storageValue: userDefaults.string(forKey: DefaultsKey.displayMode))
+        let storedScale = userDefaults.object(forKey: DefaultsKey.compactPillScale) as? Double ?? 1.1
+        self.compactPillScale = Self.clampPillScale(storedScale)
+    }
+
+    private static func clampPillScale(_ value: Double) -> Double {
+        min(max(value, compactPillScaleRange.lowerBound), compactPillScaleRange.upperBound)
     }
 
     // MARK: - Public Methods

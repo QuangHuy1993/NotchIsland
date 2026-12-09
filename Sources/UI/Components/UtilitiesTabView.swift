@@ -7,6 +7,7 @@ struct UtilitiesTabView: View {
     let bluetoothManager: BluetoothBatteryManager
     let keepAwakeManager: KeepAwakeManager
     @Bindable var quickNoteManager: QuickNoteManager
+    var appState: AppState? = nil
     var updater: GitHubReleaseUpdater? = nil
     var palette: NotchThemePalette = DefaultTheme().palette
     var onBeginTextEditing: (() -> Void)?
@@ -27,8 +28,82 @@ struct UtilitiesTabView: View {
                 systemMonitorCard
             }
 
+            if let appState {
+                pillSizeSliderRow(appState: appState)
+            }
+
             quickUtilitiesRow
         }
+    }
+
+    // MARK: - Compact Pill Size Slider
+
+    private func pillSizeSliderRow(appState: AppState) -> some View {
+        let bounds = AppState.compactPillScaleRange
+        let span = bounds.upperBound - bounds.lowerBound
+        let ratio = min(max((appState.compactPillScale - bounds.lowerBound) / span, 0), 1)
+
+        return HStack(spacing: 8) {
+            Image(systemName: "capsule.portrait.topthird.inset.filled")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(palette.secondaryTextColor)
+
+            Text("Cỡ viên thuốc")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(palette.primaryTextColor.opacity(0.9))
+
+            GeometryReader { proxy in
+                let trackWidth = max(proxy.size.width, 1)
+                let fillWidth = max(ratio > 0 ? 6 : 0, trackWidth * ratio)
+                let thumbSize: CGFloat = 11
+                let thumbX = min(max(trackWidth * ratio - thumbSize / 2, 0), trackWidth - thumbSize)
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(palette.primaryTextColor.opacity(0.16))
+                        .frame(height: 5)
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(palette.primaryTextColor.opacity(0.10), lineWidth: 0.5)
+                        )
+
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [palette.accentColor, palette.secondaryAccent],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: fillWidth, height: 5)
+
+                    Circle()
+                        .fill(.white)
+                        .frame(width: thumbSize, height: thumbSize)
+                        .shadow(color: Color.black.opacity(0.28), radius: 2, y: 1)
+                        .offset(x: thumbX)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let t = min(max(Double(value.location.x / trackWidth), 0), 1)
+                            appState.compactPillScale = bounds.lowerBound + t * span
+                        }
+                )
+            }
+            .frame(height: 15)
+
+            Text("\(Int((appState.compactPillScale * 100).rounded()))%")
+                .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                .foregroundStyle(palette.secondaryTextColor)
+                .contentTransition(.numericText())
+                .frame(width: 34, alignment: .trailing)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(palette.cardFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     // MARK: - Quick Utilities Row (Keep Awake + Quick Scratchpad)

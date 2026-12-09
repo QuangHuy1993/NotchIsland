@@ -89,7 +89,11 @@ final class NotchWindowController {
 
         activeScreenName = screen.localizedName
         activeScreenFrame = screen.frame
-        let geometry = NotchGeometry.from(screen: screen.notchDescriptor, externalPlacement: appState.externalPlacement)
+        let geometry = NotchGeometry.from(
+            screen: screen.notchDescriptor,
+            externalPlacement: appState.externalPlacement,
+            compactPillScale: appState.compactPillScale
+        )
         currentGeometry = geometry
 
         let origin = geometry.panelOrigin(in: screen.frame)
@@ -153,7 +157,11 @@ final class NotchWindowController {
 
         activeScreenName = screen.localizedName
         activeScreenFrame = screen.frame
-        let geometry = NotchGeometry.from(screen: screen.notchDescriptor, externalPlacement: appState.externalPlacement)
+        let geometry = NotchGeometry.from(
+            screen: screen.notchDescriptor,
+            externalPlacement: appState.externalPlacement,
+            compactPillScale: appState.compactPillScale
+        )
         currentGeometry = geometry
 
         let origin = geometry.panelOrigin(in: screen.frame)
@@ -333,6 +341,7 @@ final class NotchWindowController {
             let frozen = themeManager.powerObserver.isEffectFrozen
             _ = appState.externalPlacement
             _ = appState.displayMode
+            _ = appState.compactPillScale
             if let geometry = currentGeometry {
                 hostingView?.interactiveRect = geometry.interactiveRect(isExpanded: expanded)
                 updateMousePassthrough(at: NSEvent.mouseLocation)
