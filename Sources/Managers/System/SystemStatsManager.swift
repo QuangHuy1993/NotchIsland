@@ -1,10 +1,12 @@
 import Darwin
 import Foundation
+import IOKit
 import Observation
 
 /// Snapshot of system resource utilization.
 struct SystemStatsSnapshot: Sendable, Equatable {
     let cpuUsagePercent: Double
+    let gpuUsagePercent: Double?
     let memoryUsedGB: Double
     let memoryTotalGB: Double
     let networkDownKBps: Double
@@ -12,6 +14,7 @@ struct SystemStatsSnapshot: Sendable, Equatable {
 
     static let empty = SystemStatsSnapshot(
         cpuUsagePercent: 0,
+        gpuUsagePercent: nil,
         memoryUsedGB: 0,
         memoryTotalGB: Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824.0,
         networkDownKBps: 0,
@@ -86,11 +89,13 @@ final class SystemStatsManager {
     /// Captures a single CPU/RAM/Network sample immediately.
     func sampleOnce(now: Date = .now) {
         let cpu = readCPUUsagePercent()
+        let gpu = readGPUUsagePercent()
         let (usedGB, totalGB) = readMemoryUsageGB()
         let (downKBps, upKBps) = readNetworkKBps(now: now)
 
         snapshot = SystemStatsSnapshot(
             cpuUsagePercent: cpu,
+            gpuUsagePercent: gpu,
             memoryUsedGB: usedGB,
             memoryTotalGB: totalGB,
             networkDownKBps: downKBps,
@@ -141,6 +146,33 @@ final class SystemStatsManager {
         guard total > 0 else { return 0 }
 
         return min(100, max(0, Double(dUser &+ dSys &+ dNice) / Double(total) * 100.0))
+    }
+
+    private func readGPUUsagePercent() -> Double? {
+        var iterator: io_iterator_t = 0
+        let status = IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator)
+        guard status == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+
+        var service = IOIteratorNext(iterator)
+        while service != 0 {
+            defer {
+                IOObjectRelease(service)
+                service = IOIteratorNext(iterator)
+            }
+            var propsRef: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(service, &propsRef, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let props = propsRef?.takeRetainedValue() as? [String: Any],
+               let stats = props["PerformanceStatistics"] as? [String: Any] {
+                if let util = stats["Device Utilization %"] as? NSNumber {
+                    return min(100, max(0, util.doubleValue))
+                }
+                if let util = stats["GPU Activity(%)"] as? NSNumber {
+                    return min(100, max(0, util.doubleValue))
+                }
+            }
+        }
+        return nil
     }
 
     private func readMemoryUsageGB() -> (used: Double, total: Double) {

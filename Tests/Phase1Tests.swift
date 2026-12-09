@@ -53,6 +53,9 @@ struct Phase1Tests {
         let large = NotchGeometry.from(screen: descriptor, compactPillScale: 1.50, compactPillHeightScale: 1.70)
         #expect(large.compactSize.width > small.compactSize.width)
         #expect(large.compactSize.height > small.compactSize.height)
+        #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 260, hasPhysicalNotch: false) == false)
+        #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 340, hasPhysicalNotch: false) == true)
+        #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 380, hasPhysicalNotch: true) == false)
     }
 
     @Test("Handles degenerate and narrow screen dimensions without NaN or negative sizes")
