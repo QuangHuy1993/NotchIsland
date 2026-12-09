@@ -26,8 +26,11 @@ final class PowerStateObserver {
         var workspaceObservers: [NSObjectProtocol] = []
         var distributedObservers: [NSObjectProtocol] = []
         var processObserver: NSObjectProtocol?
+        var fullscreenPollTask: Task<Void, Never>?
 
         func removeAll() {
+            fullscreenPollTask?.cancel()
+            fullscreenPollTask = nil
             let wsCenter = NSWorkspace.shared.notificationCenter
             workspaceObservers.forEach { wsCenter.removeObserver($0) }
             workspaceObservers.removeAll()
@@ -61,6 +64,8 @@ final class PowerStateObserver {
         registerDistributedObservers()
         registerLowPowerObserver()
         refreshLowPowerMode()
+        evaluateFullscreenState()
+        startFullscreenMonitorLoop()
     }
 
     /// Removes all system observers cleanly.
@@ -126,10 +131,14 @@ final class PowerStateObserver {
         let appActivate = center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 self?.evaluateFullscreenState()
+                try? await Task.sleep(for: .milliseconds(350))
+                self?.evaluateFullscreenState()
             }
         }
         let spaceChange = center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
+                self?.evaluateFullscreenState()
+                try? await Task.sleep(for: .milliseconds(350))
                 self?.evaluateFullscreenState()
             }
         }
@@ -170,20 +179,37 @@ final class PowerStateObserver {
         }
     }
 
+    private func startFullscreenMonitorLoop() {
+        guard observerToken.fullscreenPollTask == nil else { return }
+        observerToken.fullscreenPollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .milliseconds(650))
+                    guard !Task.isCancelled, let self else { return }
+                    if !self.isSystemSleeping && !self.isDisplaySleeping && !self.isScreenLocked {
+                        self.evaluateFullscreenState()
+                    }
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
     private func evaluateFullscreenState() {
-        // Check if the frontmost app owns a screen-sized non-desktop window (standard macOS Spaces fullscreen).
-        guard let screen = NSScreen.main,
+        let screens = NSScreen.screens
+        guard !screens.isEmpty,
               let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
         else {
             isFullscreenAppActive = false
             return
         }
 
+        let selfPID = ProcessInfo.processInfo.processIdentifier
         let frontPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let screenSize = screen.frame.size
         let hasFullscreenWindow = windows.contains { info in
             guard let ownerPID = info[kCGWindowOwnerPID as String] as? pid_t,
-                  ownerPID != ProcessInfo.processInfo.processIdentifier,
+                  ownerPID != selfPID,
                   let layer = info[kCGWindowLayer as String] as? Int,
                   layer == 0,
                   let boundsDict = info[kCGWindowBounds as String] as? [String: Any],
@@ -191,12 +217,15 @@ final class PowerStateObserver {
             else {
                 return false
             }
-            let matchesSize = abs(bounds.width - screenSize.width) <= 2 && abs(bounds.height - screenSize.height) <= 2
-            if let frontPID {
-                return matchesSize && ownerPID == frontPID
+            if let frontPID, ownerPID != frontPID {
+                return false
             }
-            return matchesSize
+            return screens.contains { screen in
+                abs(bounds.width - screen.frame.width) <= 2 && abs(bounds.height - screen.frame.height) <= 2
+            }
         }
-        isFullscreenAppActive = hasFullscreenWindow
+        if isFullscreenAppActive != hasFullscreenWindow {
+            isFullscreenAppActive = hasFullscreenWindow
+        }
     }
 }
