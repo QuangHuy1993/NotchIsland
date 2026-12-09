@@ -248,14 +248,14 @@ final class NotchWindowController {
     private func observeMouseScreenChanges() {
         if mouseMonitor == nil {
             mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
-                Task { @MainActor [weak self] in
+                MainActor.assumeIsolated {
                     self?.handleMouseMoved(at: NSEvent.mouseLocation)
                 }
             }
         }
         if localMouseMonitor == nil {
             localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
-                Task { @MainActor [weak self] in
+                MainActor.assumeIsolated {
                     self?.handleMouseMoved(at: NSEvent.mouseLocation)
                 }
                 return event
@@ -264,7 +264,9 @@ final class NotchWindowController {
     }
 
     private func handleMouseMoved(at mouseLoc: CGPoint) {
-        if appState.displayMode == .followMouse, !appState.isNotchExpanded {
+        if appState.displayMode == .followMouse,
+           !appState.isNotchExpanded,
+           !activeScreenFrame.contains(mouseLoc) {
             if let hovered = NSScreen.screens.first(where: { $0.frame.contains(mouseLoc) }),
                hovered.localizedName != activeScreenName {
                 updateLayout(for: hovered)
