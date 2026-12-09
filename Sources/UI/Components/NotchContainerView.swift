@@ -261,9 +261,12 @@ struct NotchContainerView: View {
         let artSize = min(max(16 * (0.94 + (hScale - 1.0) * 0.35), 14), 22)
 
         if geometry.hasPhysicalNotch {
-            // Snug cute pill right below MacBook notch: visualizer (no title) + CPU% + time/lunar date.
+            // Snug cute pill right below MacBook notch:
+            // - With music: visualizer (no title) + RAM (e.g. 23.1G) + time/lunar date.
+            // - Without music: CPU · GPU · RAM when wide enough, or RAM when compact.
             let compactTime = Self.compactTimeFormatter.string(from: calendarManager.currentDate)
-            let rightLabel = activeSize.width >= 205
+            let showLunar = mediaManager.currentTrack == nil || activeSize.width >= 225
+            let rightLabel = showLunar
                 ? "\(compactTime) · \(calendarManager.currentLunarDate.shortDisplay)"
                 : compactTime
 
@@ -278,7 +281,7 @@ struct NotchContainerView: View {
                     .padding(.leading, hasDeco ? 18 : 10)
 
                     if mediaManager.currentTrack != nil && statsManager.isEnabled && activeSize.width >= 195 {
-                        Text(String(format: "C %.0f%%", statsManager.snapshot.cpuUsagePercent))
+                        Text(String(format: "%.1fG", statsManager.snapshot.memoryUsedGB))
                             .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
                             .foregroundStyle(palette.secondaryTextColor)
                             .lineLimit(1)
@@ -396,17 +399,41 @@ struct NotchContainerView: View {
                     .font(.system(size: fontSize, weight: .semibold))
                     .foregroundStyle(palette.accentColor)
             } else if geometry.hasPhysicalNotch {
-                Text(String(format: "C %.0f%%", statsManager.snapshot.cpuUsagePercent))
-                    .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
+                Text(compactMacBookIdleStatsLabel)
+                    .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.secondaryTextColor)
                     .lineLimit(1)
             } else {
-                Text(compactStatsLabel(for: activeSize.width >= 270 ? .cpuGPUAndRAM : .cpuAndGPU))
+                Text(compactExternalIdleStatsLabel)
                     .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.secondaryTextColor)
                     .lineLimit(1)
             }
         }
+    }
+
+    private var compactMacBookIdleStatsLabel: String {
+        let cpu = statsManager.snapshot.cpuUsagePercent
+        let ram = statsManager.snapshot.memoryUsedGB
+        if activeSize.width >= 200 {
+            if let gpu = statsManager.snapshot.gpuUsagePercent {
+                return String(format: "C %.0f%% · G %.0f%% · %.0fG", cpu, gpu, ram)
+            }
+            return String(format: "C %.0f%% · %.1fG", cpu, ram)
+        }
+        return String(format: "%.1fG", ram)
+    }
+
+    private var compactExternalIdleStatsLabel: String {
+        let cpu = statsManager.snapshot.cpuUsagePercent
+        let ram = statsManager.snapshot.memoryUsedGB
+        if activeSize.width >= 245 {
+            return compactStatsLabel(for: .cpuGPUAndRAM)
+        }
+        if activeSize.width >= 200 {
+            return String(format: "C %.0f%% · %.1fG", cpu, ram)
+        }
+        return String(format: "%.1fG", ram)
     }
 
     private var expandedContent: some View {
