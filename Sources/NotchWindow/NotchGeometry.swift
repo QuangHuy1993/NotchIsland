@@ -101,14 +101,14 @@ struct NotchGeometry: Sendable, Equatable {
         )
 
         let compactWidth = hasNotch
-            ? min(notchSize.width + compactSidePadding * scale, safeScreenWidth - 32)
+            ? min(max(176, notchSize.width * min(max(scale, 0.85), 1.35)), safeScreenWidth - 32)
             : min(244 * scale, safeScreenWidth - 32)
         let compactHeight: CGFloat = hasNotch
-            ? min(max(notchSize.height, notchSize.height * hScale), 48)
+            ? min(max(20, 22 * hScale), 34)
             : min(max(20, notchSize.height * hScale), 46)
         let compactSize = CGSize(width: max(164, compactWidth), height: compactHeight)
 
-        let idealHeight: CGFloat = hasNotch ? 236 : 224
+        let idealHeight: CGFloat = 224
         let expandedWidth = min(idealExpandedWidth, safeScreenWidth - 32)
         let expandedHeight = min(idealHeight, safeScreenHeight * 0.45)
         let expandedSize = CGSize(
@@ -123,7 +123,8 @@ struct NotchGeometry: Sendable, Equatable {
 
         let topOffset: CGFloat
         if hasNotch {
-            topOffset = 0
+            // Sit snugly right below the MacBook's physical notch so the hardware notch never covers content.
+            topOffset = notchSize.height + 2
         } else {
             switch externalPlacement {
             case .belowMenuBar:

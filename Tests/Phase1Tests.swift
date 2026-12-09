@@ -19,13 +19,13 @@ struct Phase1Tests {
         let geometry = NotchGeometry.from(screen: descriptor)
         #expect(geometry.hasPhysicalNotch == true)
         #expect(geometry.notchSize == CGSize(width: 212, height: 32))
-        #expect(geometry.topOffset == 0)
-        #expect(geometry.compactSize.width > geometry.notchSize.width)
+        #expect(geometry.topOffset == 34)
+        #expect(geometry.compactSize.width == geometry.notchSize.width)
         #expect(geometry.expandedSize.width == 440)
 
         let origin = geometry.panelOrigin(in: descriptor.frame)
         #expect(origin.x == round(descriptor.frame.midX - geometry.panelMaxSize.width / 2))
-        #expect(origin.y == round(descriptor.frame.maxY - geometry.panelMaxSize.height))
+        #expect(origin.y == round(descriptor.frame.maxY - geometry.panelMaxSize.height - geometry.topOffset))
     }
 
     @Test("Falls back to floating pill on notchless external display")

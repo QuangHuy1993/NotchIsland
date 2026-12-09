@@ -61,16 +61,16 @@ struct NotchContainerView: View {
 
     private var topCornerRadius: CGFloat {
         let pillRadius = min(22, geometry.compactSize.height / 2)
-        return geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 14 : 8) : (appState.isNotchExpanded ? 22 : pillRadius)
+        return appState.isNotchExpanded ? 22 : pillRadius
     }
 
     private var bottomCornerRadius: CGFloat {
         let pillRadius = min(22, geometry.compactSize.height / 2)
-        return appState.isNotchExpanded ? 24 : (geometry.hasPhysicalNotch ? 12 : pillRadius)
+        return appState.isNotchExpanded ? 24 : pillRadius
     }
 
     private var topInset: CGFloat {
-        geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 12 : 8) : 0
+        0
     }
 
     // MARK: - Body
@@ -110,11 +110,9 @@ struct NotchContainerView: View {
             topInset: topInset
         )
 
-        let shadowColor: Color = (appState.isNotchExpanded || !geometry.hasPhysicalNotch)
-            ? Color.black.opacity(appState.isNotchExpanded ? 0.24 : 0.18)
-            : .clear
-        let shadowRadius: CGFloat = appState.isNotchExpanded ? 10 : (!geometry.hasPhysicalNotch ? 5 : 0)
-        let shadowY: CGFloat = appState.isNotchExpanded ? 4 : (!geometry.hasPhysicalNotch ? 2 : 0)
+        let shadowColor: Color = Color.black.opacity(appState.isNotchExpanded ? 0.24 : 0.18)
+        let shadowRadius: CGFloat = appState.isNotchExpanded ? 10 : 5
+        let shadowY: CGFloat = appState.isNotchExpanded ? 4 : 2
 
         return ZStack {
             if appState.isNotchExpanded {
@@ -157,8 +155,8 @@ struct NotchContainerView: View {
             } else {
                 if palette.compactGlowColor != .clear {
                     shape.stroke(palette.compactGlowColor, lineWidth: 1)
-                } else if !geometry.hasPhysicalNotch {
-                    // On notchless external monitors, a crisp subtle rim keeps the floating pill visible on any wallpaper.
+                } else {
+                    // Crisp subtle rim keeps the floating pill visible on any wallpaper.
                     shape.stroke(Color.white.opacity(0.20), lineWidth: 1)
                 }
                 compactContent
@@ -257,41 +255,43 @@ struct NotchContainerView: View {
 
     private var compactContent: some View {
         let hasDeco = themeManager.leftCompactImage() != nil
-        let sidePad: CGFloat = geometry.hasPhysicalNotch ? 10 : (hasDeco ? 21 : 10)
+        let sidePad: CGFloat = hasDeco ? 20 : 10
         let hScale = CGFloat(appState.compactPillHeightScale)
         let fontSize = min(max(9.5 * (0.94 + (hScale - 1.0) * 0.28), 8.8), 12.0)
         let artSize = min(max(16 * (0.94 + (hScale - 1.0) * 0.35), 14), 22)
 
         if geometry.hasPhysicalNotch {
-            let earWidth = max(44, (activeSize.width - geometry.notchSize.width) / 2)
-            let rightLabel = earWidth >= 96
-                ? "\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)"
-                : Self.compactTimeFormatter.string(from: calendarManager.currentDate)
+            // Snug cute pill right below MacBook notch: visualizer (no title) + CPU% + time/lunar date.
+            let compactTime = Self.compactTimeFormatter.string(from: calendarManager.currentDate)
+            let rightLabel = activeSize.width >= 205
+                ? "\(compactTime) · \(calendarManager.currentLunarDate.shortDisplay)"
+                : compactTime
 
             return AnyView(
-                HStack(spacing: 0) {
+                HStack(spacing: 5) {
                     compactLeftEar(
-                        fontSize: fontSize,
-                        artSize: artSize,
-                        titleMaxWidth: max(28, earWidth - 52),
+                        fontSize: min(fontSize, 9.5),
+                        artSize: min(artSize, 14),
+                        titleMaxWidth: 0,
                         showTitle: false
                     )
-                    .padding(.leading, hasDeco ? 18 : sidePad)
-                    .frame(width: earWidth, alignment: .leading)
-                    .clipped()
+                    .padding(.leading, hasDeco ? 18 : 10)
 
-                    Color.clear
-                        .frame(width: geometry.notchSize.width)
+                    if mediaManager.currentTrack != nil && statsManager.isEnabled && activeSize.width >= 195 {
+                        Text(String(format: "C %.0f%%", statsManager.snapshot.cpuUsagePercent))
+                            .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(palette.secondaryTextColor)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 2)
 
                     Text(rightLabel)
-                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
+                        .font(.system(size: min(fontSize, 9.5), weight: .semibold).monospacedDigit())
                         .foregroundStyle(palette.primaryTextColor)
                         .contentTransition(.numericText())
                         .lineLimit(1)
-                        .minimumScaleFactor(0.82)
-                        .padding(.trailing, hasDeco ? 18 : sidePad)
-                        .frame(width: earWidth, alignment: .trailing)
-                        .clipped()
+                        .padding(.trailing, hasDeco ? 18 : 10)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             )
@@ -463,8 +463,8 @@ struct NotchContainerView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, geometry.hasPhysicalNotch ? 26 : 18)
-        .padding(.top, geometry.hasPhysicalNotch ? max(geometry.notchSize.height + 4, 34) : 14)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
         .padding(.bottom, 12)
     }
 
