@@ -61,6 +61,9 @@ final class CoreAudioHardwareBackend: AudioHardwareBackend {
 
     func getDefaultOutputVolume() -> Float? {
         guard let deviceID = fetchDefaultOutputDeviceID() else { return nil }
+        if isDeviceMuted(deviceID: deviceID) {
+            return 0
+        }
         var volume: Float32 = 0
         var size = UInt32(MemoryLayout<Float32>.size)
         var address = AudioObjectPropertyAddress(
@@ -70,6 +73,18 @@ final class CoreAudioHardwareBackend: AudioHardwareBackend {
         )
         let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &volume)
         return status == noErr ? Float(volume) : nil
+    }
+
+    private func isDeviceMuted(deviceID: AudioDeviceID) -> Bool {
+        var muted: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyMute,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let status = AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &muted)
+        return status == noErr && muted != 0
     }
 
     func setDefaultOutputVolume(_ volume: Float) -> Bool {

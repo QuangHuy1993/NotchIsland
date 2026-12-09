@@ -26,6 +26,7 @@ struct NotchContainerView: View {
     let bluetoothManager: BluetoothBatteryManager
     let keepAwakeManager: KeepAwakeManager
     let quickNoteManager: QuickNoteManager
+    var updater: GitHubReleaseUpdater? = nil
     let geometry: NotchGeometry
     var onSetKeyFocus: ((Bool) -> Void)?
 
@@ -315,6 +316,7 @@ struct NotchContainerView: View {
                     bluetoothManager: bluetoothManager,
                     keepAwakeManager: keepAwakeManager,
                     quickNoteManager: quickNoteManager,
+                    updater: updater,
                     palette: palette,
                     onBeginTextEditing: { onSetKeyFocus?(true) },
                     onEndTextEditing: { onSetKeyFocus?(false) }

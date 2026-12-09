@@ -19,6 +19,7 @@ final class NotchWindowController {
     private let bluetoothManager: BluetoothBatteryManager
     private let keepAwakeManager: KeepAwakeManager
     private let quickNoteManager: QuickNoteManager
+    private let updater: GitHubReleaseUpdater?
     private var panel: NotchPanel?
     private var hostingView: HitTestingHostingView<NotchContainerView>?
     private var effectPanel: EffectOverlayPanel?
@@ -46,7 +47,8 @@ final class NotchWindowController {
         statsManager: SystemStatsManager,
         bluetoothManager: BluetoothBatteryManager,
         keepAwakeManager: KeepAwakeManager,
-        quickNoteManager: QuickNoteManager
+        quickNoteManager: QuickNoteManager,
+        updater: GitHubReleaseUpdater? = nil
     ) {
         self.appState = appState
         self.audioManager = audioManager
@@ -61,6 +63,7 @@ final class NotchWindowController {
         self.bluetoothManager = bluetoothManager
         self.keepAwakeManager = keepAwakeManager
         self.quickNoteManager = quickNoteManager
+        self.updater = updater
     }
 
     deinit {
@@ -107,6 +110,7 @@ final class NotchWindowController {
             bluetoothManager: bluetoothManager,
             keepAwakeManager: keepAwakeManager,
             quickNoteManager: quickNoteManager,
+            updater: updater,
             geometry: geometry,
             onSetKeyFocus: { [weak self] allow in
                 self?.setPanelKeyFocus(allow)
@@ -170,6 +174,7 @@ final class NotchWindowController {
             bluetoothManager: bluetoothManager,
             keepAwakeManager: keepAwakeManager,
             quickNoteManager: quickNoteManager,
+            updater: updater,
             geometry: geometry,
             onSetKeyFocus: { [weak self] allow in
                 self?.setPanelKeyFocus(allow)

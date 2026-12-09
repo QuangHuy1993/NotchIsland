@@ -145,6 +145,11 @@ struct Phase2Tests {
 
         #expect(manager.adjustVolume(delta: -1.5) == true)
         #expect(manager.currentVolume == 0.0)
+
+        // External hardware volume change (e.g. keyboard media key) syncs immediately.
+        backend.volume = 0.42
+        manager.syncVolumeFromHardware()
+        #expect(manager.currentVolume == 0.42)
     }
 
     // MARK: - Live CoreAudio Read-Only Smoke Test

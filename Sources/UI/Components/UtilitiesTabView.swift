@@ -7,6 +7,7 @@ struct UtilitiesTabView: View {
     let bluetoothManager: BluetoothBatteryManager
     let keepAwakeManager: KeepAwakeManager
     @Bindable var quickNoteManager: QuickNoteManager
+    var updater: GitHubReleaseUpdater? = nil
     var palette: NotchThemePalette = DefaultTheme().palette
     var onBeginTextEditing: (() -> Void)?
     var onEndTextEditing: (() -> Void)?
@@ -92,7 +93,49 @@ struct UtilitiesTabView: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .background(palette.cardFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            if let updater {
+                updateCheckButton(updater: updater)
+            }
         }
+    }
+
+    private func updateCheckButton(updater: GitHubReleaseUpdater) -> some View {
+        let hasUpdate = updater.availableRelease != nil
+        let labelText: String = {
+            if updater.isInstalling { return "Đang cài..." }
+            if updater.isChecking { return "Kiểm tra..." }
+            if let release = updater.availableRelease { return "Cập nhật v\(release.version)" }
+            return "v\(updater.currentVersion)"
+        }()
+
+        return Button {
+            Task {
+                if updater.availableRelease != nil {
+                    await updater.installAvailableUpdate()
+                } else {
+                    await updater.checkForUpdates(userInitiated: true)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: hasUpdate ? "arrow.down.circle.fill" : "arrow.triangle.2.circlepath")
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(labelText)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(hasUpdate ? accentTextColor : palette.primaryTextColor)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(hasUpdate ? palette.accentColor : palette.cardFillColor)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(updater.isChecking || updater.isInstalling)
+        .help(updater.statusMessage ?? "Kiểm tra cập nhật từ GitHub Releases (v\(updater.currentVersion))")
     }
 
     // MARK: - Pomodoro Card

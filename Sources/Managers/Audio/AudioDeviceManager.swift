@@ -1,3 +1,4 @@
+import AudioToolbox
 import CoreAudio
 import Foundation
 import Observation
@@ -11,9 +12,36 @@ final class AudioDeviceManager {
     private final class ListenerToken: @unchecked Sendable {
         var devicesBlock: AudioObjectPropertyListenerBlock?
         var defaultDeviceBlock: AudioObjectPropertyListenerBlock?
+        var observedVolumeDeviceID: AudioObjectID?
+        var volumeBlock: AudioObjectPropertyListenerBlock?
+        var muteBlock: AudioObjectPropertyListenerBlock?
         var isListening = false
 
+        func removeVolumeListeners() {
+            guard let deviceID = observedVolumeDeviceID else { return }
+            if let block = volumeBlock {
+                var addr = AudioObjectPropertyAddress(
+                    mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                    mScope: kAudioDevicePropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                AudioObjectRemovePropertyListenerBlock(deviceID, &addr, DispatchQueue.main, block)
+                volumeBlock = nil
+            }
+            if let block = muteBlock {
+                var addr = AudioObjectPropertyAddress(
+                    mSelector: kAudioDevicePropertyMute,
+                    mScope: kAudioDevicePropertyScopeOutput,
+                    mElement: kAudioObjectPropertyElementMain
+                )
+                AudioObjectRemovePropertyListenerBlock(deviceID, &addr, DispatchQueue.main, block)
+                muteBlock = nil
+            }
+            observedVolumeDeviceID = nil
+        }
+
         func removeAll() {
+            removeVolumeListeners()
             guard isListening else { return }
             let systemObject = AudioObjectID(kAudioObjectSystemObject)
 
@@ -65,6 +93,7 @@ final class AudioDeviceManager {
     func start() {
         refreshDevices()
         registerCoreAudioListeners()
+        registerVolumeListener(for: activeDevice?.id)
     }
 
     /// Removes CoreAudio listeners cleanly.
@@ -77,6 +106,14 @@ final class AudioDeviceManager {
         let fetched = backend.fetchOutputDevices()
         outputDevices = fetched
         activeDevice = fetched.first(where: { $0.isDefaultOutput })
+        syncVolumeFromHardware()
+        if listenerToken.isListening {
+            registerVolumeListener(for: activeDevice?.id)
+        }
+    }
+
+    /// Reads the latest hardware output volume so keyboard media keys and Control Center stay synced.
+    func syncVolumeFromHardware() {
         if let volume = backend.getDefaultOutputVolume() {
             currentVolume = volume
         }
@@ -166,5 +203,41 @@ final class AudioDeviceManager {
 
         listenerToken.isListening = true
         AppLogger.audio.info("CoreAudio hardware listeners registered")
+    }
+
+    private func registerVolumeListener(for deviceID: AudioObjectID?) {
+        guard listenerToken.observedVolumeDeviceID != deviceID else { return }
+        listenerToken.removeVolumeListeners()
+        guard let deviceID else { return }
+
+        var volumeAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let volBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor in
+                self?.syncVolumeFromHardware()
+            }
+        }
+        if AudioObjectAddPropertyListenerBlock(deviceID, &volumeAddress, DispatchQueue.main, volBlock) == noErr {
+            listenerToken.volumeBlock = volBlock
+        }
+
+        var muteAddress = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyMute,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let mBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            Task { @MainActor in
+                self?.syncVolumeFromHardware()
+            }
+        }
+        if AudioObjectAddPropertyListenerBlock(deviceID, &muteAddress, DispatchQueue.main, mBlock) == noErr {
+            listenerToken.muteBlock = mBlock
+        }
+
+        listenerToken.observedVolumeDeviceID = deviceID
     }
 }

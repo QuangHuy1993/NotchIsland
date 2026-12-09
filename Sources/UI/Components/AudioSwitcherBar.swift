@@ -40,18 +40,7 @@ struct AudioSwitcherBar: View {
             }
             .buttonStyle(.plain)
 
-            Slider(
-                value: Binding(
-                    get: { Double(audioManager.currentVolume) },
-                    set: { newVal in
-                        let delta = Float(newVal) - audioManager.currentVolume
-                        _ = audioManager.adjustVolume(delta: delta)
-                    }
-                ),
-                in: 0...1
-            )
-            .controlSize(.mini)
-            .tint(palette.accentColor)
+            customVolumeSlider
 
             Text("\(Int((audioManager.currentVolume * 100).rounded()))%")
                 .font(.system(size: 10, weight: .semibold).monospacedDigit())
@@ -59,6 +48,53 @@ struct AudioSwitcherBar: View {
                 .contentTransition(.numericText())
                 .frame(width: 30, alignment: .trailing)
         }
+    }
+
+    private var customVolumeSlider: some View {
+        let ratio = min(max(Double(audioManager.currentVolume), 0), 1)
+        return GeometryReader { proxy in
+            let trackWidth = max(proxy.size.width, 1)
+            let fillWidth = max(ratio > 0 ? 6 : 0, trackWidth * ratio)
+            let thumbSize: CGFloat = 12
+            let thumbX = min(max(trackWidth * ratio - thumbSize / 2, 0), trackWidth - thumbSize)
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(palette.primaryTextColor.opacity(0.16))
+                    .frame(height: 5)
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(palette.primaryTextColor.opacity(0.10), lineWidth: 0.5)
+                    )
+
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [palette.accentColor, palette.secondaryAccent],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(width: fillWidth, height: 5)
+
+                Circle()
+                    .fill(.white)
+                    .frame(width: thumbSize, height: thumbSize)
+                    .shadow(color: Color.black.opacity(0.28), radius: 2, y: 1)
+                    .offset(x: thumbX)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let next = Float(min(max(value.location.x / trackWidth, 0), 1))
+                        let delta = next - audioManager.currentVolume
+                        _ = audioManager.adjustVolume(delta: delta)
+                    }
+            )
+        }
+        .frame(height: 16)
     }
 
     private func deviceButton(for device: AudioDevice) -> some View {

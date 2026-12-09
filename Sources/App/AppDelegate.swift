@@ -104,7 +104,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statsManager: statsManager,
             bluetoothManager: bluetoothManager,
             keepAwakeManager: keepAwakeManager,
-            quickNoteManager: quickNoteManager
+            quickNoteManager: quickNoteManager,
+            updater: updater
         )
         windowController.show()
         notchWindowController = windowController
