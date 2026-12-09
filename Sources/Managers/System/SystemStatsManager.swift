@@ -191,10 +191,15 @@ final class SystemStatsManager {
         var pageSize: vm_size_t = 4096
         host_page_size(mach_host_self(), &pageSize)
         let pageBytes = Double(pageSize)
-        let active = Double(vmStats.active_count) * pageBytes
+        // Match Activity Monitor's "Memory Used" formula:
+        // App Memory (internal - purgeable) + Wired + Compressed.
+        let appPages = vmStats.internal_page_count >= vmStats.purgeable_count
+            ? (vmStats.internal_page_count - vmStats.purgeable_count)
+            : vmStats.internal_page_count
+        let appMemory = Double(appPages) * pageBytes
         let wired = Double(vmStats.wire_count) * pageBytes
         let compressed = Double(vmStats.compressor_page_count) * pageBytes
-        let usedGB = (active + wired + compressed) / 1_073_741_824.0
+        let usedGB = (appMemory + wired + compressed) / 1_073_741_824.0
         return (min(totalGB, usedGB), totalGB)
     }
 
