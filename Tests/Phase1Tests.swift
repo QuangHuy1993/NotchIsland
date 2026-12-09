@@ -54,7 +54,8 @@ struct Phase1Tests {
         #expect(large.compactSize.width > small.compactSize.width)
         #expect(large.compactSize.height > small.compactSize.height)
         #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 260, hasPhysicalNotch: false) == false)
-        #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 340, hasPhysicalNotch: false) == true)
+        #expect(NotchContainerView.compactStatsTierBesideMedia(pillWidth: 340, hasPhysicalNotch: false) == .cpuAndGPU)
+        #expect(NotchContainerView.compactStatsTierBesideMedia(pillWidth: 400, hasPhysicalNotch: false) == .cpuGPUAndRAM)
         #expect(NotchContainerView.shouldShowCompactStatsBesideMedia(pillWidth: 380, hasPhysicalNotch: true) == false)
     }
 

@@ -200,17 +200,42 @@ struct NotchContainerView: View {
         }
     }
 
-    /// Returns `true` when the compact pill is wide enough to show CPU/GPU stats alongside active media & clock.
-    nonisolated static func shouldShowCompactStatsBesideMedia(pillWidth: CGFloat, hasPhysicalNotch: Bool) -> Bool {
-        !hasPhysicalNotch && pillWidth >= 324
+    enum CompactStatsTier: Equatable, Sendable {
+        case none
+        case cpuAndGPU
+        case cpuGPUAndRAM
     }
 
-    private var compactStatsLabel: String {
+    /// Computes how many system stats fit beside active media & clock based on pill width.
+    nonisolated static func compactStatsTierBesideMedia(pillWidth: CGFloat, hasPhysicalNotch: Bool) -> CompactStatsTier {
+        guard !hasPhysicalNotch else { return .none }
+        if pillWidth >= 372 { return .cpuGPUAndRAM }
+        if pillWidth >= 324 { return .cpuAndGPU }
+        return .none
+    }
+
+    /// Returns `true` when the compact pill is wide enough to show CPU/GPU stats alongside active media & clock.
+    nonisolated static func shouldShowCompactStatsBesideMedia(pillWidth: CGFloat, hasPhysicalNotch: Bool) -> Bool {
+        compactStatsTierBesideMedia(pillWidth: pillWidth, hasPhysicalNotch: hasPhysicalNotch) != .none
+    }
+
+    private func compactStatsLabel(for tier: CompactStatsTier) -> String {
         let cpu = statsManager.snapshot.cpuUsagePercent
-        if let gpu = statsManager.snapshot.gpuUsagePercent {
-            return String(format: "C %.0f%% · G %.0f%%", cpu, gpu)
+        let ram = statsManager.snapshot.memoryUsedGB
+        switch tier {
+        case .none:
+            return ""
+        case .cpuAndGPU:
+            if let gpu = statsManager.snapshot.gpuUsagePercent {
+                return String(format: "C %.0f%% · G %.0f%%", cpu, gpu)
+            }
+            return String(format: "C %.0f%% · %.0fG", cpu, ram)
+        case .cpuGPUAndRAM:
+            if let gpu = statsManager.snapshot.gpuUsagePercent {
+                return String(format: "C %.0f%% · G %.0f%% · %.1fG", cpu, gpu, ram)
+            }
+            return String(format: "C %.0f%% · %.1fG", cpu, ram)
         }
-        return String(format: "C %.0f%% · %.0fG", cpu, statsManager.snapshot.memoryUsedGB)
     }
 
     private var compactContent: some View {
@@ -219,11 +244,17 @@ struct NotchContainerView: View {
         let hScale = CGFloat(appState.compactPillHeightScale)
         let fontSize = min(max(9.5 * (0.94 + (hScale - 1.0) * 0.28), 8.8), 12.0)
         let artSize = min(max(16 * (0.94 + (hScale - 1.0) * 0.35), 14), 22)
-        let showStatsBesideMedia = statsManager.isEnabled
-            && Self.shouldShowCompactStatsBesideMedia(pillWidth: activeSize.width, hasPhysicalNotch: geometry.hasPhysicalNotch)
-        let titleMaxWidth = showStatsBesideMedia
-            ? max(68, activeSize.width - 262)
-            : 76 * CGFloat(appState.compactPillScale)
+        let statsTier = statsManager.isEnabled
+            ? Self.compactStatsTierBesideMedia(pillWidth: activeSize.width, hasPhysicalNotch: geometry.hasPhysicalNotch)
+            : .none
+        let titleMaxWidth: CGFloat = switch statsTier {
+        case .none:
+            76 * CGFloat(appState.compactPillScale)
+        case .cpuAndGPU:
+            max(64, activeSize.width - 262)
+        case .cpuGPUAndRAM:
+            max(60, activeSize.width - 304)
+        }
 
         return HStack(spacing: 6) {
             // Left ear: Active HUD OR Now Playing OR Pomodoro OR tiny CPU/RAM stats
@@ -271,7 +302,7 @@ struct NotchContainerView: View {
                         .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(palette.accentColor)
                 } else {
-                    Text(compactStatsLabel)
+                    Text(compactStatsLabel(for: activeSize.width >= 270 ? .cpuGPUAndRAM : .cpuAndGPU))
                         .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
                         .foregroundStyle(palette.secondaryTextColor)
                         .lineLimit(1)
@@ -279,14 +310,10 @@ struct NotchContainerView: View {
             }
             .padding(.leading, sidePad)
 
-            if geometry.hasPhysicalNotch {
-                Spacer(minLength: 4)
-            } else {
-                Spacer(minLength: 4)
-            }
+            Spacer(minLength: 4)
 
-            if mediaManager.currentTrack != nil && showStatsBesideMedia {
-                Text(compactStatsLabel)
+            if mediaManager.currentTrack != nil && statsTier != .none {
+                Text(compactStatsLabel(for: statsTier))
                     .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
                     .foregroundStyle(palette.secondaryTextColor)
                     .padding(.horizontal, 6)
