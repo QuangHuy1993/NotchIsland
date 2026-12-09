@@ -1,0 +1,14 @@
+# Swift Package Manager & Xcode
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj
+*.xcworkspace
+
+# Build outputs & packaged app archives
+build/
+
+# macOS
+.DS_Store
+*.swp
+*~

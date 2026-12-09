@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="treeGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#065F46"/>
+    </linearGradient>
+  </defs>
+  <!-- Trunk -->
+  <rect x="27" y="50" width="10" height="9" rx="2" fill="#78350F"/>
+  <!-- Three pine tiers -->
+  <polygon points="32,12 16,32 48,32" fill="url(#treeGreen)"/>
+  <polygon points="32,22 13,42 51,42" fill="url(#treeGreen)"/>
+  <polygon points="32,32 10,52 54,52" fill="url(#treeGreen)"/>
+  <!-- Star on top -->
+  <polygon points="32,4 34.5,9.5 40.5,10 36,14 37.5,20 32,16.8 26.5,20 28,14 23.5,10 29.5,9.5" fill="#FACC15"/>
+  <!-- Ornaments -->
+  <circle cx="27" cy="27" r="2.5" fill="#F43F5E"/>
+  <circle cx="37" cy="36" r="2.6" fill="#FACC15"/>
+  <circle cx="24" cy="45" r="2.8" fill="#38BDF8"/>
+  <circle cx="40" cy="47" r="2.5" fill="#F43F5E"/>
+</svg>

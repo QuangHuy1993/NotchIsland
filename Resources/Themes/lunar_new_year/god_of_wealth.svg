@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="robeRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EF4444"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+    <linearGradient id="goldIngot" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+  </defs>
+  <!-- Hat wings -->
+  <ellipse cx="14" cy="20" rx="6" ry="3" fill="url(#goldIngot)"/>
+  <ellipse cx="50" cy="20" rx="6" ry="3" fill="url(#goldIngot)"/>
+  <!-- Hat crown -->
+  <rect x="20" y="10" width="24" height="13" rx="4" fill="url(#robeRed)" stroke="#FACC15" stroke-width="1.4"/>
+  <circle cx="32" cy="16" r="3" fill="url(#goldIngot)"/>
+  <!-- Face -->
+  <circle cx="32" cy="29" r="10" fill="#FDE6D2"/>
+  <circle cx="28.5" cy="28" r="1.3" fill="#1F2937"/>
+  <circle cx="35.5" cy="28" r="1.3" fill="#1F2937"/>
+  <path d="M29 32 Q32 34.5 35 32" stroke="#B91C1C" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  <!-- White beard -->
+  <path d="M23 32 Q32 45 41 32 Q36 39 32 39 Q28 39 23 32 Z" fill="#FFFFFF"/>
+  <!-- Robe -->
+  <path d="M17 56 C17 44, 24 39, 32 39 C40 39, 47 44, 47 56 Z" fill="url(#robeRed)"/>
+  <!-- Gold Ingot (Thỏi vàng) -->
+  <path d="M22 48 Q32 44 42 48 L39 55 Q32 57 25 55 Z" fill="url(#goldIngot)"/>
+</svg>

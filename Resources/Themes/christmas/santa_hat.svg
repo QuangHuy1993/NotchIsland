@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="hatRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF5E57"/>
+      <stop offset="55%" stop-color="#E52521"/>
+      <stop offset="100%" stop-color="#9E1111"/>
+    </linearGradient>
+    <linearGradient id="furTrim" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E8EDF5"/>
+    </linearGradient>
+    <radialGradient id="pomPom" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#DCE4F0"/>
+    </radialGradient>
+  </defs>
+  <!-- Hat body -->
+  <path d="M12 44 C13 24, 26 11, 46 13 C52 14, 56 18, 55 24 C49 20, 42 22, 40 28 C44 33, 47 39, 48 44 Z" fill="url(#hatRed)"/>
+  <!-- Subtle highlight -->
+  <path d="M18 40 C20 26, 29 16, 44 16 C35 19, 25 27, 23 40 Z" fill="#FFFFFF" opacity="0.20"/>
+  <!-- White fur trim -->
+  <rect x="8" y="41" width="43" height="12" rx="6" fill="url(#furTrim)"/>
+  <circle cx="13" cy="47" r="5" fill="url(#furTrim)"/>
+  <circle cx="46" cy="47" r="5" fill="url(#furTrim)"/>
+  <!-- Pom-pom -->
+  <circle cx="53" cy="24" r="6.5" fill="url(#pomPom)"/>
+</svg>

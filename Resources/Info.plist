@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>vi</string>
+    <key>CFBundleDisplayName</key>
+    <string>NotchIsland</string>
+    <key>CFBundleExecutable</key>
+    <string>NotchIsland</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.quanghuy.NotchIsland</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>NotchIsland</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>NotchIsland cần quyền Automation để đọc thông tin bài hát đang phát từ YouTube, YouTube Music trên trình duyệt và các trình phát nhạc.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>NotchIsland cần quyền truy cập Lịch để hiển thị sự kiện sắp tới ngay trên thanh Notch.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>NotchIsland cần quyền truy cập Lịch để hiển thị sự kiện sắp tới ngay trên thanh Notch.</string>
+</dict>
+</plist>

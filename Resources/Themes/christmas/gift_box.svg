@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="boxBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="ribbonRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF5E7E"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+  </defs>
+  <!-- Box body -->
+  <rect x="13" y="26" width="38" height="30" rx="5" fill="url(#boxBlue)"/>
+  <!-- Lid -->
+  <rect x="10" y="19" width="44" height="10" rx="3.5" fill="#93C5FD"/>
+  <!-- Vertical ribbon -->
+  <rect x="28.5" y="19" width="7" height="37" fill="url(#ribbonRed)"/>
+  <!-- Horizontal ribbon -->
+  <rect x="13" y="37" width="38" height="6" fill="url(#ribbonRed)"/>
+  <!-- Bow loops -->
+  <ellipse cx="25" cy="15" rx="7" ry="4.5" transform="rotate(-20 25 15)" fill="url(#ribbonRed)"/>
+  <ellipse cx="39" cy="15" rx="7" ry="4.5" transform="rotate(20 39 15)" fill="url(#ribbonRed)"/>
+  <circle cx="32" cy="17.5" r="3.5" fill="#FB7185"/>
+</svg>

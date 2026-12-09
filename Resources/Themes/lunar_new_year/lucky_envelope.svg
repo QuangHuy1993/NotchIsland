@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="lixiRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF414D"/>
+      <stop offset="100%" stop-color="#B91C1C"/>
+    </linearGradient>
+    <linearGradient id="lixiGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+  </defs>
+  <!-- Envelope -->
+  <rect x="15" y="8" width="34" height="48" rx="5" fill="url(#lixiRed)" stroke="#FACC15" stroke-width="1.6"/>
+  <!-- Flap -->
+  <path d="M16 14 Q32 27 48 14" stroke="#FDE047" stroke-width="1.8" fill="none"/>
+  <!-- Gold Coin Seal -->
+  <circle cx="32" cy="34" r="9.5" fill="url(#lixiGold)"/>
+  <rect x="28.5" y="30.5" width="7" height="7" rx="1" fill="#B91C1C"/>
+</svg>

@@ -1,0 +1,428 @@
+import Lottie
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Active tab inside the expanded Notch.
+enum NotchExpandedTab: String, CaseIterable, Sendable {
+    case overview = "Tổng quan"
+    case shelf = "Shelf"
+    case utilities = "Tiện ích"
+}
+
+/// Root SwiftUI container rendered inside `NotchPanel`, morphing smoothly between compact and expanded states.
+struct NotchContainerView: View {
+    // MARK: - Properties
+
+    @Bindable var appState: AppState
+    let audioManager: AudioDeviceManager
+    let calendarManager: CalendarManager
+    let weatherManager: WeatherManager
+    let mediaManager: NowPlayingManager
+    let themeManager: ThemeManager
+    let shelfManager: FileShelfManager
+    let hudManager: MediaKeyTapManager
+    let pomodoroManager: PomodoroManager
+    let statsManager: SystemStatsManager
+    let bluetoothManager: BluetoothBatteryManager
+    let keepAwakeManager: KeepAwakeManager
+    let quickNoteManager: QuickNoteManager
+    let geometry: NotchGeometry
+    var onSetKeyFocus: ((Bool) -> Void)?
+
+    @State private var hoverDebouncer = HoverDebouncer()
+    @State private var selectedTab: NotchExpandedTab = .overview
+
+    private static let compactTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private var activeTheme: any NotchTheme { themeManager.activeTheme }
+    private var palette: NotchThemePalette { activeTheme.palette }
+    private var isAnimatingEffects: Bool {
+        themeManager.shouldAnimateEffects(isExpanded: appState.isNotchExpanded)
+    }
+
+    private var activeSize: CGSize {
+        if appState.isNotchExpanded {
+            return geometry.expandedSize
+        }
+        if !geometry.hasPhysicalNotch && mediaManager.currentTrack == nil {
+            // Snug compact pill when no music is playing on external monitors (no wasted middle gap).
+            return CGSize(width: 178, height: geometry.compactSize.height)
+        }
+        return geometry.compactSize
+    }
+
+    private var topCornerRadius: CGFloat {
+        geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 14 : 8) : (appState.isNotchExpanded ? 22 : 16)
+    }
+
+    private var bottomCornerRadius: CGFloat {
+        appState.isNotchExpanded ? 24 : (geometry.hasPhysicalNotch ? 12 : 16)
+    }
+
+    private var topInset: CGFloat {
+        geometry.hasPhysicalNotch ? (appState.isNotchExpanded ? 12 : 8) : 0
+    }
+
+    // MARK: - Body
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+                .frame(width: geometry.panelMaxSize.width, height: geometry.panelMaxSize.height)
+
+            notchSurface
+                .frame(width: activeSize.width, height: activeSize.height)
+                .animation(SequoiaAnimations.notchSpring, value: appState.isNotchExpanded)
+                .animation(.easeInOut(duration: 0.35), value: themeManager.activeThemeID)
+                .onHover(perform: handleHover)
+                .onTapGesture(perform: handleTap)
+                .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                    handleNotchDragDrop(providers: providers)
+                }
+        }
+        .frame(width: geometry.panelMaxSize.width, height: geometry.panelMaxSize.height, alignment: .top)
+        .onChange(of: appState.isNotchExpanded) { _, expanded in
+            onSetKeyFocus?(expanded && selectedTab == .utilities)
+            syncMonitorPolling(expanded: expanded, tab: selectedTab)
+        }
+        .onChange(of: selectedTab) { _, tab in
+            onSetKeyFocus?(appState.isNotchExpanded && tab == .utilities)
+            syncMonitorPolling(expanded: appState.isNotchExpanded, tab: tab)
+        }
+    }
+
+    // MARK: - Subviews
+
+    private var notchSurface: some View {
+        let shape = NotchShape(
+            topCornerRadius: topCornerRadius,
+            bottomCornerRadius: bottomCornerRadius,
+            topInset: topInset
+        )
+
+        return ZStack {
+            if appState.isNotchExpanded {
+                shape
+                    .fill(.ultraThinMaterial)
+                shape.fill(
+                    LinearGradient(
+                        colors: [palette.expandedTopColor, palette.expandedBottomColor],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                if let particleConfig = activeTheme.particleConfig {
+                    ParticleEffectView(config: particleConfig, isAnimating: isAnimatingEffects)
+                        .clipShape(shape)
+                }
+            } else {
+                shape.fill(palette.compactBackground)
+            }
+
+            if appState.isNotchExpanded {
+                shape
+                    .stroke(palette.borderColor, lineWidth: 1)
+                expandedContent
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            } else {
+                if palette.compactGlowColor != .clear {
+                    shape.stroke(palette.compactGlowColor, lineWidth: 1)
+                } else if !geometry.hasPhysicalNotch {
+                    // On notchless external monitors, a crisp subtle rim keeps the floating pill visible on any wallpaper.
+                    shape.stroke(Color.white.opacity(0.20), lineWidth: 1)
+                }
+                compactContent
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            compactVectorDecoration(image: themeManager.leftCompactImage(), alignment: .leading)
+        }
+        .overlay(alignment: .topTrailing) {
+            compactVectorDecoration(image: themeManager.rightCompactImage(), alignment: .trailing)
+        }
+        .overlay(alignment: .bottom) {
+            if activeTheme.hasFestiveBorderLights && appState.isNotchExpanded {
+                FestiveBorderLightsView(themeID: activeTheme.id, isAnimating: isAnimatingEffects)
+                    .padding(.bottom, 4)
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if appState.isNotchExpanded, let image = themeManager.bottomLeftExpandedImage() {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if appState.isNotchExpanded, let image = themeManager.bottomRightExpandedImage() {
+                Image(nsImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 24, height: 24)
+                    .padding(.trailing, 8)
+                    .padding(.bottom, 6)
+                    .allowsHitTesting(false)
+            }
+        }
+        .shadow(
+            color: (appState.isNotchExpanded || !geometry.hasPhysicalNotch) ? Color.black.opacity(0.42) : .clear,
+            radius: appState.isNotchExpanded ? 18 : (!geometry.hasPhysicalNotch ? 10 : 0),
+            y: appState.isNotchExpanded ? 8 : (!geometry.hasPhysicalNotch ? 4 : 0)
+        )
+    }
+
+    @ViewBuilder
+    private func compactVectorDecoration(image: NSImage?, alignment: HorizontalAlignment) -> some View {
+        if let image {
+            let size: CGFloat = appState.isNotchExpanded ? 24 : 15
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
+                .offset(
+                    x: alignment == .leading ? (appState.isNotchExpanded ? 6 : 4) : (appState.isNotchExpanded ? -6 : -4),
+                    y: appState.isNotchExpanded ? 6 : 4
+                )
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var compactContent: some View {
+        let hasDeco = themeManager.leftCompactImage() != nil
+        let sidePad: CGFloat = geometry.hasPhysicalNotch ? 10 : (hasDeco ? 21 : 10)
+
+        return HStack(spacing: 6) {
+            // Left ear: Active HUD OR Now Playing OR Pomodoro OR tiny CPU/RAM stats
+            Group {
+                if let hud = hudManager.activeHUD {
+                    Label("\(Int((hud.kind.normalizedLevel * 100).rounded()))%", systemImage: hud.kind.symbolName)
+                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(palette.accentColor)
+                } else if let track = mediaManager.currentTrack {
+                    HStack(spacing: 5) {
+                        if let art = mediaManager.artworkImage {
+                            Image(nsImage: art)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 16, height: 16)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        } else {
+                            Image(systemName: track.source == .youtubeMusic ? "music.note" : "play.fill")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(palette.accentColor)
+                        }
+
+                        if !geometry.hasPhysicalNotch {
+                            Text(track.title)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(palette.primaryTextColor)
+                                .lineLimit(1)
+                                .frame(maxWidth: 76, alignment: .leading)
+                        }
+
+                        AudioVisualizerView(
+                            isPlaying: track.isPlaying,
+                            primaryColor: palette.accentColor,
+                            secondaryColor: palette.secondaryAccent,
+                            barCount: 5
+                        )
+                        .frame(width: 18, height: 13)
+                    }
+                } else if pomodoroManager.state == .running {
+                    Label(pomodoroManager.formattedRemaining(), systemImage: "timer")
+                        .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(palette.accentColor)
+                } else if keepAwakeManager.isActive {
+                    Label("Awake", systemImage: "cup.and.saucer.fill")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(palette.accentColor)
+                } else {
+                    Text(String(format: "C %.0f%% · %.0fG", statsManager.snapshot.cpuUsagePercent, statsManager.snapshot.memoryUsedGB))
+                        .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(palette.secondaryTextColor)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.leading, sidePad)
+
+            if geometry.hasPhysicalNotch {
+                Spacer(minLength: 4)
+            } else {
+                Spacer(minLength: 2)
+            }
+
+            // Right ear: Compact Clock & Lunar Date
+            Text("\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)")
+                .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                .foregroundStyle(palette.primaryTextColor)
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .padding(.trailing, sidePad)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var expandedContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                if let lottieAnim = themeManager.expandedLottieAnimation() {
+                    LottieView(animation: lottieAnim)
+                        .playbackMode(isAnimatingEffects ? .playing(.toProgress(1, loopMode: .loop)) : .paused)
+                        .frame(width: 20, height: 20)
+                        .allowsHitTesting(false)
+                } else {
+                    Image(systemName: "rectangle.topthird.inset.filled")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(palette.accentColor)
+                }
+
+                tabSwitcher
+
+                Spacer()
+
+                quickThemeSelector
+            }
+
+            if let hud = hudManager.activeHUD {
+                CustomHUDView(item: hud, accentColor: palette.accentColor)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+
+            switch selectedTab {
+            case .overview:
+                AudioSwitcherBar(audioManager: audioManager, palette: palette)
+                MusicTabView(mediaManager: mediaManager, palette: palette)
+                CalendarTabView(
+                    calendarManager: calendarManager,
+                    weatherManager: weatherManager,
+                    palette: palette
+                )
+            case .shelf:
+                FileShelfView(shelfManager: shelfManager, palette: palette)
+            case .utilities:
+                UtilitiesTabView(
+                    pomodoroManager: pomodoroManager,
+                    statsManager: statsManager,
+                    bluetoothManager: bluetoothManager,
+                    keepAwakeManager: keepAwakeManager,
+                    quickNoteManager: quickNoteManager,
+                    palette: palette,
+                    onBeginTextEditing: { onSetKeyFocus?(true) },
+                    onEndTextEditing: { onSetKeyFocus?(false) }
+                )
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, geometry.hasPhysicalNotch ? 26 : 18)
+        .padding(.top, geometry.hasPhysicalNotch ? 34 : 14)
+        .padding(.bottom, 12)
+    }
+
+    private var tabSwitcher: some View {
+        HStack(spacing: 3) {
+            ForEach(NotchExpandedTab.allCases, id: \.self) { tab in
+                let active = selectedTab == tab
+                Button {
+                    withAnimation(SequoiaAnimations.interactiveSpring) {
+                        selectedTab = tab
+                    }
+                } label: {
+                    Text(tab.rawValue)
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(active ? palette.primaryTextColor : palette.secondaryTextColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            Capsule()
+                                .fill(active ? palette.primaryTextColor.opacity(0.14) : Color.clear)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var quickThemeSelector: some View {
+        HStack(spacing: 3) {
+            ForEach(themeManager.availableThemes, id: \.id) { theme in
+                let isSelected = theme.id == themeManager.activeThemeID
+                Button {
+                    withAnimation(SequoiaAnimations.interactiveSpring) {
+                        _ = themeManager.selectTheme(id: theme.id)
+                    }
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: theme.symbolName)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(theme.displayName)
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(isSelected ? (theme.id == ChristmasTheme.themeID || theme.id == DefaultTheme.themeID ? Color.white : Color.black) : palette.secondaryTextColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule()
+                            .fill(isSelected ? palette.accentColor : Color.white.opacity(0.08))
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Interactions
+
+    private func handleHover(_ hovering: Bool) {
+        themeManager.setHovering(hovering)
+        if hovering {
+            hoverDebouncer.schedule(delay: SequoiaAnimations.hoverEnterDelay) {
+                appState.expandNotch()
+            }
+        } else {
+            hoverDebouncer.schedule(delay: SequoiaAnimations.hoverExitDelay) {
+                appState.collapseNotch()
+            }
+        }
+    }
+
+    private func handleTap() {
+        hoverDebouncer.cancel()
+        if !appState.isNotchExpanded {
+            appState.expandNotch()
+        }
+    }
+
+    private func handleNotchDragDrop(providers: [NSItemProvider]) -> Bool {
+        var accepted = false
+        for provider in providers where provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            accepted = true
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { data, _ in
+                guard let urlData = data as? Data,
+                      let url = URL(dataRepresentation: urlData, relativeTo: nil)
+                else { return }
+                Task { @MainActor in
+                    shelfManager.addFiles(urls: [url])
+                    selectedTab = .shelf
+                    appState.expandNotch()
+                }
+            }
+        }
+        return accepted
+    }
+
+    private func syncMonitorPolling(expanded: Bool, tab: NotchExpandedTab) {
+        // Keep a lightweight sample active when enabled so compact CPU/RAM stays fresh,
+        // or turn off immediately when user disables System Monitor.
+        statsManager.setMonitoringActive(statsManager.isEnabled)
+    }
+}

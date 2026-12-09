@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="leafGreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="55%" stop-color="#15803D"/>
+      <stop offset="100%" stop-color="#0B4F24"/>
+    </linearGradient>
+    <radialGradient id="berryRed" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FF7B7B"/>
+      <stop offset="55%" stop-color="#E11D48"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </radialGradient>
+  </defs>
+  <!-- Left holly leaf -->
+  <path d="M32 34 C24 28, 12 29, 8 22 C13 21, 14 16, 12 12 C18 15, 22 14, 25 10 C27 17, 31 24, 32 34 Z" fill="url(#leafGreen)"/>
+  <!-- Right holly leaf -->
+  <path d="M32 34 C40 28, 52 29, 56 22 C51 21, 50 16, 52 12 C46 15, 42 14, 39 10 C37 17, 33 24, 32 34 Z" fill="url(#leafGreen)"/>
+  <!-- Bottom holly leaf -->
+  <path d="M32 34 C27 42, 26 52, 32 58 C38 52, 37 42, 32 34 Z" fill="url(#leafGreen)"/>
+  <!-- Three glossy berries -->
+  <circle cx="27" cy="34" r="5.2" fill="url(#berryRed)"/>
+  <circle cx="37" cy="34" r="5.2" fill="url(#berryRed)"/>
+  <circle cx="32" cy="28" r="5.5" fill="url(#berryRed)"/>
+  <circle cx="30.5" cy="26.3" r="1.4" fill="#FFFFFF" opacity="0.75"/>
+</svg>
