@@ -108,23 +108,43 @@ struct NotchContainerView: View {
             topInset: topInset
         )
 
+        let shadowColor: Color = (appState.isNotchExpanded || !geometry.hasPhysicalNotch)
+            ? Color.black.opacity(appState.isNotchExpanded ? 0.24 : 0.18)
+            : .clear
+        let shadowRadius: CGFloat = appState.isNotchExpanded ? 10 : (!geometry.hasPhysicalNotch ? 5 : 0)
+        let shadowY: CGFloat = appState.isNotchExpanded ? 4 : (!geometry.hasPhysicalNotch ? 2 : 0)
+
         return ZStack {
             if appState.isNotchExpanded {
-                shape
-                    .fill(.ultraThinMaterial)
-                shape.fill(
-                    LinearGradient(
-                        colors: [palette.expandedTopColor, palette.expandedBottomColor],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
+                if activeTheme.id == DefaultTheme.themeID {
+                    shape
+                        .fill(.ultraThinMaterial)
+                        .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
+                    shape.fill(
+                        LinearGradient(
+                            colors: [palette.expandedTopColor, palette.expandedBottomColor],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
-                )
+                } else {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [palette.expandedTopColor, palette.expandedBottomColor],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
+                }
                 if let particleConfig = activeTheme.particleConfig {
                     ParticleEffectView(config: particleConfig, isAnimating: isAnimatingEffects)
                         .clipShape(shape)
                 }
             } else {
-                shape.fill(palette.compactBackground)
+                shape
+                    .fill(palette.compactBackground)
+                    .shadow(color: shadowColor, radius: shadowRadius, y: shadowY)
             }
 
             if appState.isNotchExpanded {
@@ -177,11 +197,6 @@ struct NotchContainerView: View {
                     .allowsHitTesting(false)
             }
         }
-        .shadow(
-            color: (appState.isNotchExpanded || !geometry.hasPhysicalNotch) ? Color.black.opacity(0.42) : .clear,
-            radius: appState.isNotchExpanded ? 18 : (!geometry.hasPhysicalNotch ? 10 : 0),
-            y: appState.isNotchExpanded ? 8 : (!geometry.hasPhysicalNotch ? 4 : 0)
-        )
     }
 
     @ViewBuilder

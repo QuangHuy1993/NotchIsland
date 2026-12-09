@@ -52,8 +52,8 @@ struct NotchGeometry: Sendable, Equatable {
     private static let fallbackNotchSize = CGSize(width: 176, height: 24)
     private static let compactSidePadding: CGFloat = 112
     private static let idealExpandedWidth: CGFloat = 440
-    private static let panelHorizontalMargin: CGFloat = 40
-    private static let panelBottomMargin: CGFloat = 24
+    private static let panelHorizontalMargin: CGFloat = 64
+    private static let panelBottomMargin: CGFloat = 40
 
     // MARK: - Factory
 
