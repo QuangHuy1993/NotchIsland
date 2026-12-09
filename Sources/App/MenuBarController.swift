@@ -58,7 +58,7 @@ final class SystemStatusBarDriver: StatusBarDriver {
 
 /// Manages the macOS Menu Bar status item and its dropdown menu.
 @MainActor
-final class MenuBarController: NSObject {
+final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Properties
 
     private let driver: StatusBarDriver
@@ -71,6 +71,7 @@ final class MenuBarController: NSObject {
     private weak var toggleMenuItem: NSMenuItem?
     private weak var updateMenuItem: NSMenuItem?
     private weak var autoSeasonalItem: NSMenuItem?
+    private weak var displaySubmenu: NSMenu?
     private var themeMenuItems: [String: NSMenuItem] = [:]
 
     // MARK: - Lifecycle
@@ -119,6 +120,7 @@ final class MenuBarController: NSObject {
         toggleMenuItem = nil
         updateMenuItem = nil
         autoSeasonalItem = nil
+        displaySubmenu = nil
         themeMenuItems.removeAll()
         AppLogger.app.info("MenuBar status item removed")
     }
@@ -146,6 +148,7 @@ final class MenuBarController: NSObject {
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        menu.delegate = self
 
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
         let headerItem = NSMenuItem(title: "NotchIsland v\(version)", action: nil, keyEquivalent: "")
@@ -200,40 +203,9 @@ final class MenuBarController: NSObject {
         let displayRootItem = NSMenuItem(title: "Màn hình & Vị trí", action: nil, keyEquivalent: "")
         let displaySubmenu = NSMenu()
         displaySubmenu.autoenablesItems = false
-
-        let followMouseItem = NSMenuItem(
-            title: "Theo con trỏ chuột (Đa màn hình)",
-            action: #selector(handleSelectFollowMouse),
-            keyEquivalent: ""
-        )
-        followMouseItem.state = (appState.displayMode == .followMouse) ? .on : .off
-        followMouseItem.target = self
-        displaySubmenu.addItem(followMouseItem)
-
-        for screen in NSScreen.screens {
-            let item = NSMenuItem(
-                title: screen.localizedName,
-                action: #selector(handleSelectNamedScreen(_:)),
-                keyEquivalent: ""
-            )
-            item.representedObject = screen.localizedName
-            item.state = (appState.displayMode == .named(screen.localizedName)) ? .on : .off
-            item.target = self
-            displaySubmenu.addItem(item)
-        }
-
-        displaySubmenu.addItem(.separator())
-        for placement in ExternalDisplayPlacement.allCases {
-            let pItem = NSMenuItem(
-                title: "Màn hình rời: \(placement.rawValue)",
-                action: #selector(handleSelectPlacement(_:)),
-                keyEquivalent: ""
-            )
-            pItem.representedObject = placement.rawValue
-            pItem.state = (appState.externalPlacement == placement) ? .on : .off
-            pItem.target = self
-            displaySubmenu.addItem(pItem)
-        }
+        displaySubmenu.delegate = self
+        self.displaySubmenu = displaySubmenu
+        rebuildDisplaySubmenu()
 
         displayRootItem.submenu = displaySubmenu
         menu.addItem(displayRootItem)
@@ -286,13 +258,78 @@ final class MenuBarController: NSObject {
         syncMenuLabels()
     }
 
+    func menuWillOpen(_ menu: NSMenu) {
+        syncMenuLabels()
+        if menu == displaySubmenu || menu == currentMenu {
+            rebuildDisplaySubmenu()
+        }
+    }
+
+    private func rebuildDisplaySubmenu() {
+        guard let displaySubmenu else { return }
+        displaySubmenu.removeAllItems()
+
+        let followMouseItem = NSMenuItem(
+            title: "Theo con trỏ chuột (Đa màn hình)",
+            action: #selector(handleSelectFollowMouse),
+            keyEquivalent: ""
+        )
+        followMouseItem.state = (appState.displayMode == .followMouse) ? .on : .off
+        followMouseItem.target = self
+        displaySubmenu.addItem(followMouseItem)
+
+        let primaryItem = NSMenuItem(
+            title: "Màn hình chính",
+            action: #selector(handleSelectPrimaryScreen),
+            keyEquivalent: ""
+        )
+        primaryItem.state = (appState.displayMode == .primary) ? .on : .off
+        primaryItem.target = self
+        displaySubmenu.addItem(primaryItem)
+
+        var seenNames = Set<String>()
+        for screen in NSScreen.screens {
+            let name = screen.localizedName
+            guard !name.isEmpty, seenNames.insert(name).inserted else { continue }
+            let item = NSMenuItem(
+                title: name,
+                action: #selector(handleSelectNamedScreen(_:)),
+                keyEquivalent: ""
+            )
+            item.representedObject = name
+            item.state = (appState.displayMode == .named(name)) ? .on : .off
+            item.target = self
+            displaySubmenu.addItem(item)
+        }
+
+        displaySubmenu.addItem(.separator())
+        for placement in ExternalDisplayPlacement.allCases {
+            let pItem = NSMenuItem(
+                title: "Màn hình rời: \(placement.rawValue)",
+                action: #selector(handleSelectPlacement(_:)),
+                keyEquivalent: ""
+            )
+            pItem.representedObject = placement.rawValue
+            pItem.state = (appState.externalPlacement == placement) ? .on : .off
+            pItem.target = self
+            displaySubmenu.addItem(pItem)
+        }
+    }
+
     @objc private func handleSelectFollowMouse() {
         appState.displayMode = .followMouse
+        rebuildDisplaySubmenu()
+    }
+
+    @objc private func handleSelectPrimaryScreen() {
+        appState.displayMode = .primary
+        rebuildDisplaySubmenu()
     }
 
     @objc private func handleSelectNamedScreen(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
         appState.displayMode = .named(name)
+        rebuildDisplaySubmenu()
     }
 
     @objc private func handleSelectPlacement(_ sender: NSMenuItem) {
@@ -300,6 +337,7 @@ final class MenuBarController: NSObject {
               let placement = ExternalDisplayPlacement(rawValue: raw)
         else { return }
         appState.externalPlacement = placement
+        rebuildDisplaySubmenu()
     }
 
     @objc private func handleOpenSettings() {

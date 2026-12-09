@@ -261,6 +261,42 @@ struct NotchContainerView: View {
         let hScale = CGFloat(appState.compactPillHeightScale)
         let fontSize = min(max(9.5 * (0.94 + (hScale - 1.0) * 0.28), 8.8), 12.0)
         let artSize = min(max(16 * (0.94 + (hScale - 1.0) * 0.35), 14), 22)
+
+        if geometry.hasPhysicalNotch {
+            let earWidth = max(44, (activeSize.width - geometry.notchSize.width) / 2)
+            let rightLabel = earWidth >= 96
+                ? "\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)"
+                : Self.compactTimeFormatter.string(from: calendarManager.currentDate)
+
+            return AnyView(
+                HStack(spacing: 0) {
+                    compactLeftEar(
+                        fontSize: fontSize,
+                        artSize: artSize,
+                        titleMaxWidth: max(28, earWidth - 52),
+                        showTitle: false
+                    )
+                    .padding(.leading, hasDeco ? 18 : sidePad)
+                    .frame(width: earWidth, alignment: .leading)
+                    .clipped()
+
+                    Color.clear
+                        .frame(width: geometry.notchSize.width)
+
+                    Text(rightLabel)
+                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(palette.primaryTextColor)
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .padding(.trailing, hasDeco ? 18 : sidePad)
+                        .frame(width: earWidth, alignment: .trailing)
+                        .clipped()
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
+        }
+
         let statsTier = statsManager.isEnabled
             ? Self.compactStatsTierBesideMedia(pillWidth: activeSize.width, hasPhysicalNotch: geometry.hasPhysicalNotch)
             : .none
@@ -273,83 +309,104 @@ struct NotchContainerView: View {
             max(60, activeSize.width - 304)
         }
 
-        return HStack(spacing: 6) {
-            // Left ear: Active HUD OR Now Playing OR Pomodoro OR tiny CPU/RAM stats
-            Group {
-                if let hud = hudManager.activeHUD {
-                    Label("\(Int((hud.kind.normalizedLevel * 100).rounded()))%", systemImage: hud.kind.symbolName)
-                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(palette.accentColor)
-                } else if let track = mediaManager.currentTrack {
-                    HStack(spacing: 5) {
-                        if let art = mediaManager.artworkImage {
-                            Image(nsImage: art)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: artSize, height: artSize)
-                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-                        } else {
-                            Image(systemName: track.source == .youtubeMusic ? "music.note" : "play.fill")
-                                .font(.system(size: fontSize, weight: .semibold))
-                                .foregroundStyle(palette.accentColor)
-                        }
-
-                        if !geometry.hasPhysicalNotch {
-                            Text(track.title)
-                                .font(.system(size: fontSize, weight: .semibold))
-                                .foregroundStyle(palette.primaryTextColor)
-                                .lineLimit(1)
-                                .frame(maxWidth: titleMaxWidth, alignment: .leading)
-                        }
-
-                        AudioVisualizerView(
-                            isPlaying: track.isPlaying,
-                            primaryColor: palette.accentColor,
-                            secondaryColor: palette.secondaryAccent,
-                            barCount: 5
-                        )
-                        .frame(width: 18, height: 13)
-                    }
-                } else if pomodoroManager.state == .running {
-                    Label(pomodoroManager.formattedRemaining(), systemImage: "timer")
-                        .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(palette.accentColor)
-                } else if keepAwakeManager.isActive {
-                    Label("Awake", systemImage: "cup.and.saucer.fill")
-                        .font(.system(size: fontSize, weight: .semibold))
-                        .foregroundStyle(palette.accentColor)
-                } else {
-                    Text(compactStatsLabel(for: activeSize.width >= 270 ? .cpuGPUAndRAM : .cpuAndGPU))
-                        .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
-                        .foregroundStyle(palette.secondaryTextColor)
-                        .lineLimit(1)
-                }
-            }
-            .padding(.leading, sidePad)
-
-            Spacer(minLength: 4)
-
-            if mediaManager.currentTrack != nil && statsTier != .none {
-                Text(compactStatsLabel(for: statsTier))
-                    .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
-                    .foregroundStyle(palette.secondaryTextColor)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(palette.cardFillColor, in: Capsule())
-                    .lineLimit(1)
+        return AnyView(
+            HStack(spacing: 6) {
+                compactLeftEar(
+                    fontSize: fontSize,
+                    artSize: artSize,
+                    titleMaxWidth: titleMaxWidth,
+                    showTitle: true
+                )
+                .padding(.leading, sidePad)
 
                 Spacer(minLength: 4)
-            }
 
-            // Right ear: Compact Clock & Lunar Date
-            Text("\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)")
-                .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
-                .foregroundStyle(palette.primaryTextColor)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .padding(.trailing, sidePad)
+                if mediaManager.currentTrack != nil && statsTier != .none {
+                    Text(compactStatsLabel(for: statsTier))
+                        .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
+                        .foregroundStyle(palette.secondaryTextColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(palette.cardFillColor, in: Capsule())
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+                }
+
+                // Right ear: Compact Clock & Lunar Date
+                Text("\(Self.compactTimeFormatter.string(from: calendarManager.currentDate)) · \(calendarManager.currentLunarDate.shortDisplay)")
+                    .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.primaryTextColor)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .padding(.trailing, sidePad)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+    }
+
+    @ViewBuilder
+    private func compactLeftEar(
+        fontSize: CGFloat,
+        artSize: CGFloat,
+        titleMaxWidth: CGFloat,
+        showTitle: Bool
+    ) -> some View {
+        Group {
+            if let hud = hudManager.activeHUD {
+                Label("\(Int((hud.kind.normalizedLevel * 100).rounded()))%", systemImage: hud.kind.symbolName)
+                    .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.accentColor)
+            } else if let track = mediaManager.currentTrack {
+                HStack(spacing: 5) {
+                    if let art = mediaManager.artworkImage {
+                        Image(nsImage: art)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: artSize, height: artSize)
+                            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    } else {
+                        Image(systemName: track.source == .youtubeMusic ? "music.note" : "play.fill")
+                            .font(.system(size: fontSize, weight: .semibold))
+                            .foregroundStyle(palette.accentColor)
+                    }
+
+                    if showTitle {
+                        Text(track.title)
+                            .font(.system(size: fontSize, weight: .semibold))
+                            .foregroundStyle(palette.primaryTextColor)
+                            .lineLimit(1)
+                            .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                    }
+
+                    AudioVisualizerView(
+                        isPlaying: track.isPlaying,
+                        primaryColor: palette.accentColor,
+                        secondaryColor: palette.secondaryAccent,
+                        barCount: 5
+                    )
+                    .frame(width: 18, height: 13)
+                }
+            } else if pomodoroManager.state == .running {
+                Label(pomodoroManager.formattedRemaining(), systemImage: "timer")
+                    .font(.system(size: fontSize, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.accentColor)
+            } else if keepAwakeManager.isActive {
+                Label("Awake", systemImage: "cup.and.saucer.fill")
+                    .font(.system(size: fontSize, weight: .semibold))
+                    .foregroundStyle(palette.accentColor)
+            } else if geometry.hasPhysicalNotch {
+                Text(String(format: "C %.0f%%", statsManager.snapshot.cpuUsagePercent))
+                    .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.secondaryTextColor)
+                    .lineLimit(1)
+            } else {
+                Text(compactStatsLabel(for: activeSize.width >= 270 ? .cpuGPUAndRAM : .cpuAndGPU))
+                    .font(.system(size: max(8.5, fontSize - 0.5), weight: .semibold).monospacedDigit())
+                    .foregroundStyle(palette.secondaryTextColor)
+                    .lineLimit(1)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var expandedContent: some View {
@@ -407,7 +464,7 @@ struct NotchContainerView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, geometry.hasPhysicalNotch ? 26 : 18)
-        .padding(.top, geometry.hasPhysicalNotch ? 34 : 14)
+        .padding(.top, geometry.hasPhysicalNotch ? max(geometry.notchSize.height + 4, 34) : 14)
         .padding(.bottom, 12)
     }
 

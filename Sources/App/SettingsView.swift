@@ -33,6 +33,15 @@ struct SettingsView: View {
         .padding(16)
     }
 
+    private var uniqueScreenNames: [String] {
+        var seen = Set<String>()
+        return NSScreen.screens.compactMap { screen in
+            let name = screen.localizedName
+            guard !name.isEmpty, seen.insert(name).inserted else { return nil }
+            return name
+        }
+    }
+
     // MARK: - Tabs
 
     private var generalTab: some View {
@@ -54,8 +63,8 @@ struct SettingsView: View {
                 )) {
                     Text("Theo con trỏ chuột (Tự động)").tag("followMouse")
                     Text("Màn hình chính").tag("primary")
-                    ForEach(NSScreen.screens, id: \.localizedName) { screen in
-                        Text(screen.localizedName).tag("named:\(screen.localizedName)")
+                    ForEach(uniqueScreenNames, id: \.self) { name in
+                        Text(name).tag("named:\(name)")
                     }
                 }
             }
