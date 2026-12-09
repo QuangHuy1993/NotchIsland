@@ -1,5 +1,17 @@
 import AppKit
 import CoreGraphics
+import Observation
+
+/// Observable layout container so `NotchContainerView` receives geometry updates without recreating its root view.
+@MainActor
+@Observable
+final class NotchLayoutState {
+    var geometry: NotchGeometry
+
+    init(geometry: NotchGeometry) {
+        self.geometry = geometry
+    }
+}
 
 /// Placement mode for the Dynamic Island pill when running on external/notchless displays.
 enum ExternalDisplayPlacement: String, CaseIterable, Sendable {

@@ -90,7 +90,9 @@ struct AudioSwitcherBar: View {
                     .onChanged { value in
                         let next = Float(min(max(value.location.x / trackWidth, 0), 1))
                         let delta = next - audioManager.currentVolume
-                        _ = audioManager.adjustVolume(delta: delta)
+                        if abs(delta) >= 0.005 {
+                            _ = audioManager.adjustVolume(delta: delta)
+                        }
                     }
             )
         }

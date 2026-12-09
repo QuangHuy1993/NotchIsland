@@ -27,8 +27,10 @@ struct NotchContainerView: View {
     let keepAwakeManager: KeepAwakeManager
     let quickNoteManager: QuickNoteManager
     var updater: GitHubReleaseUpdater? = nil
-    let geometry: NotchGeometry
+    let layoutState: NotchLayoutState
     var onSetKeyFocus: ((Bool) -> Void)?
+
+    private var geometry: NotchGeometry { layoutState.geometry }
 
     @State private var hoverDebouncer = HoverDebouncer()
     @State private var selectedTab: NotchExpandedTab = .overview

@@ -23,9 +23,11 @@ final class NotchWindowController {
     private var panel: NotchPanel?
     private var hostingView: HitTestingHostingView<NotchContainerView>?
     private var effectPanel: EffectOverlayPanel?
-    private var currentGeometry: NotchGeometry?
+    private var layoutState: NotchLayoutState?
+    private var currentGeometry: NotchGeometry? { layoutState?.geometry }
     private var activeScreenFrame: CGRect = .zero
     private var activeScreenName: String?
+    private var lastRelayoutKey: String?
     nonisolated(unsafe) private var screenObserver: NSObjectProtocol?
     nonisolated(unsafe) private var mouseMonitor: Any?
     nonisolated(unsafe) private var localMouseMonitor: Any?
@@ -95,7 +97,9 @@ final class NotchWindowController {
             compactPillScale: appState.compactPillScale,
             compactPillHeightScale: appState.compactPillHeightScale
         )
-        currentGeometry = geometry
+        let layout = NotchLayoutState(geometry: geometry)
+        self.layoutState = layout
+        self.lastRelayoutKey = relayoutKey()
 
         let origin = geometry.panelOrigin(in: screen.frame)
         let frame = NSRect(origin: origin, size: geometry.panelMaxSize)
@@ -116,7 +120,7 @@ final class NotchWindowController {
             keepAwakeManager: keepAwakeManager,
             quickNoteManager: quickNoteManager,
             updater: updater,
-            geometry: geometry,
+            layoutState: layout,
             onSetKeyFocus: { [weak self] allow in
                 self?.setPanelKeyFocus(allow)
             }
@@ -152,7 +156,8 @@ final class NotchWindowController {
         )
     }
 
-    /// Recomputes geometry and repositions the panel when displays or settings change.
+    /// Recomputes geometry and repositions the panel when displays or settings change,
+    /// without recreating the SwiftUI root view so animations and drag gestures stay at 120fps.
     func updateLayout(for explicitScreen: NSScreen? = nil) {
         guard let screen = explicitScreen ?? resolveTargetScreen(), let panel, let hostingView else { return }
 
@@ -164,39 +169,24 @@ final class NotchWindowController {
             compactPillScale: appState.compactPillScale,
             compactPillHeightScale: appState.compactPillHeightScale
         )
-        currentGeometry = geometry
+        layoutState?.geometry = geometry
 
         let origin = geometry.panelOrigin(in: screen.frame)
         let frame = NSRect(origin: origin, size: geometry.panelMaxSize)
 
-        panel.setFrame(frame, display: true)
-        hostingView.rootView = NotchContainerView(
-            appState: appState,
-            audioManager: audioManager,
-            calendarManager: calendarManager,
-            weatherManager: weatherManager,
-            mediaManager: mediaManager,
-            themeManager: themeManager,
-            shelfManager: shelfManager,
-            hudManager: hudManager,
-            pomodoroManager: pomodoroManager,
-            statsManager: statsManager,
-            bluetoothManager: bluetoothManager,
-            keepAwakeManager: keepAwakeManager,
-            quickNoteManager: quickNoteManager,
-            updater: updater,
-            geometry: geometry,
-            onSetKeyFocus: { [weak self] allow in
-                self?.setPanelKeyFocus(allow)
-            }
-        )
-        hostingView.frame = NSRect(origin: .zero, size: geometry.panelMaxSize)
+        if panel.frame != frame {
+            panel.setFrame(frame, display: false)
+        }
+        let targetHostingFrame = NSRect(origin: .zero, size: geometry.panelMaxSize)
+        if hostingView.frame != targetHostingFrame {
+            hostingView.frame = targetHostingFrame
+        }
         hostingView.interactiveRect = geometry.interactiveRect(isExpanded: appState.isNotchExpanded)
 
         let overlayFrame = effectOverlayFrame(for: screen.frame, geometry: geometry)
-        effectPanel?.setFrame(overlayFrame, display: true)
-
-        AppLogger.window.debug("NotchPanel layout updated for screen \(screen.localizedName)")
+        if let effectPanel, effectPanel.frame != overlayFrame {
+            effectPanel.setFrame(overlayFrame, display: false)
+        }
     }
 
     /// Closes the panel and removes observers cleanly.
@@ -222,7 +212,7 @@ final class NotchWindowController {
         effectPanel?.close()
         effectPanel = nil
         hostingView = nil
-        currentGeometry = nil
+        layoutState = nil
         activeScreenName = nil
     }
 
@@ -336,6 +326,10 @@ final class NotchWindowController {
         trackExpansionChanges()
     }
 
+    private func relayoutKey() -> String {
+        "\(appState.externalPlacement.rawValue)|\(appState.displayMode.storageValue)|\(appState.compactPillScale)|\(appState.compactPillHeightScale)"
+    }
+
     private func trackExpansionChanges() {
         guard isObservingState else { return }
         withObservationTracking {
@@ -348,12 +342,21 @@ final class NotchWindowController {
             if let geometry = currentGeometry {
                 hostingView?.interactiveRect = geometry.interactiveRect(isExpanded: expanded)
                 updateMousePassthrough(at: NSEvent.mouseLocation)
+                let overlayFrame = effectOverlayFrame(for: activeScreenFrame, geometry: geometry)
+                if let effectPanel, effectPanel.frame != overlayFrame {
+                    effectPanel.setFrame(overlayFrame, display: false)
+                }
             }
             applyFrozenVisibility(frozen)
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.updateLayout()
-                self?.trackExpansionChanges()
+                guard let self else { return }
+                let nextKey = self.relayoutKey()
+                if nextKey != self.lastRelayoutKey {
+                    self.lastRelayoutKey = nextKey
+                    self.updateLayout()
+                }
+                self.trackExpansionChanges()
             }
         }
     }
