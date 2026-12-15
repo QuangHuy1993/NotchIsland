@@ -237,6 +237,16 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
+                if let eqError = headphoneEQManager.lastError, !eqError.isEmpty {
+                    Text(eqError)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else if headphoneEQManager.isSystemEQEnabled && headphoneEQManager.isEQActive {
+                    Text("Đang xử lý EQ thời gian thực cho toàn hệ thống.")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+
                 if let device = audioManager.activeDevice {
                     Picker("Preset cho \(device.name)", selection: Binding(
                         get: { headphoneEQManager.profileID(for: device) ?? HeadphoneProfile.wiredJack.id },

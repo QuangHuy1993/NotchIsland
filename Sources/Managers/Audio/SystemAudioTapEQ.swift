@@ -27,20 +27,30 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
     private(set) var lastError: String?
 
     private var tapID: AudioObjectID = AudioObjectID(kAudioObjectUnknown)
+    private var aggregateDeviceID: AudioObjectID = AudioObjectID(kAudioObjectUnknown)
     private var engine: AVAudioEngine?
     private var eqUnit: AVAudioUnitEQ?
 
     @discardableResult
     func start(realOutputUID: String, realDeviceID: AudioDeviceID, profile: HeadphoneProfile) -> Bool {
         stopGraphKeepingUID()
+        destroyTap()
         self.realOutputUID = realOutputUID
 
-        guard let tapObject = createProcessTap() else {
-            lastError = "Không tạo được Process Tap (macOS 15). EQ cả máy đã tắt; A/B trong app vẫn dùng được."
+        guard let (tapObject, tapUUID) = createProcessTap() else {
+            lastError = "Không tạo được Process Tap (cần quyền Ghi âm hệ thống trong Privacy & Security)."
             AppLogger.audio.error("System EQ tap create failed")
             return false
         }
         tapID = tapObject
+
+        guard let aggID = createTapAggregateDevice(tapUUID: tapUUID) else {
+            lastError = "Không tạo được Aggregate Device cho Process Tap."
+            AppLogger.audio.error("System EQ aggregate device create failed")
+            destroyTap()
+            return false
+        }
+        aggregateDeviceID = aggID
 
         let audioEngine = AVAudioEngine()
         let eq = AVAudioUnitEQ(numberOfBands: max(profile.bands.count, 4))
@@ -48,16 +58,20 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         audioEngine.attach(eq)
 
         do {
-            audioEngine.prepare()
-            try Self.bindHALDevice(tapObject, to: audioEngine.inputNode)
+            try Self.bindHALDevice(aggID, to: audioEngine.inputNode)
             try Self.bindHALDevice(realDeviceID, to: audioEngine.outputNode)
-            let format = audioEngine.inputNode.outputFormat(forBus: 0)
-            audioEngine.connect(audioEngine.inputNode, to: eq, format: format)
-            audioEngine.connect(eq, to: audioEngine.mainMixerNode, format: format)
+            let inputFormat = audioEngine.inputNode.outputFormat(forBus: 0)
+            guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0 else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_FormatNotSupported))
+            }
+            audioEngine.connect(audioEngine.inputNode, to: eq, format: inputFormat)
+            audioEngine.connect(eq, to: audioEngine.mainMixerNode, format: nil)
+            audioEngine.prepare()
             try audioEngine.start()
         } catch {
             lastError = "EQ cả máy không gắn được graph: \(error.localizedDescription)"
             AppLogger.audio.error("System EQ graph failed: \(error.localizedDescription)")
+            audioEngine.stop()
             destroyTap()
             return false
         }
@@ -96,10 +110,12 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         isActive = false
     }
 
-    private func createProcessTap() -> AudioObjectID? {
+    private func createProcessTap() -> (AudioObjectID, UUID)? {
         // Exclude our HAL process object (not the raw UNIX pid) or the tap can feedback.
         let excluded = [audioProcessObjectID(forPID: ProcessInfo.processInfo.processIdentifier)].compactMap { $0 }
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
+        let tapUUID = UUID()
+        description.uuid = tapUUID
         description.name = "NotchIsland Headphone EQ"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
@@ -107,9 +123,33 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         var tapObject = AudioObjectID(kAudioObjectUnknown)
         let status = AudioHardwareCreateProcessTap(description, &tapObject)
         guard status == noErr, tapObject != kAudioObjectUnknown else {
+            AppLogger.audio.error("AudioHardwareCreateProcessTap failed: \(status)")
             return nil
         }
-        return tapObject
+        return (tapObject, tapUUID)
+    }
+
+    private func createTapAggregateDevice(tapUUID: UUID) -> AudioObjectID? {
+        let tapEntry: [String: Any] = [
+            kAudioSubTapUIDKey: tapUUID.uuidString,
+            kAudioSubTapDriftCompensationKey: true
+        ]
+        let description: [String: Any] = [
+            kAudioAggregateDeviceNameKey: "NotchIsland-EQ-Tap",
+            kAudioAggregateDeviceUIDKey: "com.quanghuy.NotchIsland.eqtap.\(UUID().uuidString)",
+            kAudioAggregateDeviceIsPrivateKey: true,
+            kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceTapAutoStartKey: true,
+            kAudioAggregateDeviceTapListKey: [tapEntry]
+        ]
+
+        var aggID = AudioObjectID(kAudioObjectUnknown)
+        let status = AudioHardwareCreateAggregateDevice(description as CFDictionary, &aggID)
+        guard status == noErr, aggID != kAudioObjectUnknown else {
+            AppLogger.audio.error("AudioHardwareCreateAggregateDevice failed: \(status)")
+            return nil
+        }
+        return aggID
     }
 
     private func audioProcessObjectID(forPID pid: pid_t) -> AudioObjectID? {
@@ -137,6 +177,13 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
     }
 
     private func destroyTap() {
+        if aggregateDeviceID != kAudioObjectUnknown {
+            let aggStatus = AudioHardwareDestroyAggregateDevice(aggregateDeviceID)
+            if aggStatus != noErr {
+                AppLogger.audio.error("AudioHardwareDestroyAggregateDevice failed: \(aggStatus)")
+            }
+            aggregateDeviceID = AudioObjectID(kAudioObjectUnknown)
+        }
         guard tapID != kAudioObjectUnknown else { return }
         let status = AudioHardwareDestroyProcessTap(tapID)
         if status != noErr {
