@@ -15,6 +15,7 @@ struct NotchContainerView: View {
 
     @Bindable var appState: AppState
     let audioManager: AudioDeviceManager
+    let headphoneEQManager: HeadphoneEQManager
     let calendarManager: CalendarManager
     let weatherManager: WeatherManager
     let mediaManager: NowPlayingManager
@@ -389,6 +390,13 @@ struct NotchContainerView: View {
                         barCount: 5
                     )
                     .frame(width: 18, height: 13)
+
+                    if headphoneEQManager.isEnabled && headphoneEQManager.match.shouldApplyEQ {
+                        Circle()
+                            .fill(headphoneEQManager.isEQActive ? Color.green : Color.white.opacity(0.35))
+                            .frame(width: 5, height: 5)
+                            .help(headphoneEQManager.activeProfile.displayName)
+                    }
                 }
             } else if pomodoroManager.state == .running {
                 Label(pomodoroManager.formattedRemaining(), systemImage: "timer")
@@ -465,6 +473,7 @@ struct NotchContainerView: View {
             switch selectedTab {
             case .overview:
                 AudioSwitcherBar(audioManager: audioManager, palette: palette)
+                HeadphoneEQBar(eqManager: headphoneEQManager, palette: palette)
                 MusicTabView(mediaManager: mediaManager, palette: palette)
                 CalendarTabView(
                     calendarManager: calendarManager,

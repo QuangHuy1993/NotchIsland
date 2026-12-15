@@ -75,6 +75,9 @@ final class AudioDeviceManager {
     private(set) var currentVolume: Float = 0.5
     private(set) var lastSwitchError: String?
 
+    /// Invoked after a device list / default-output refresh so EQ can follow the jack or Bluetooth UID.
+    var onDevicesChanged: (@MainActor () -> Void)?
+
     @ObservationIgnored private let listenerToken = ListenerToken()
 
     // MARK: - Lifecycle
@@ -110,6 +113,7 @@ final class AudioDeviceManager {
         if listenerToken.isListening {
             registerVolumeListener(for: activeDevice?.id)
         }
+        onDevicesChanged?()
     }
 
     /// Reads the latest hardware output volume so keyboard media keys and Control Center stay synced.
@@ -154,6 +158,22 @@ final class AudioDeviceManager {
         let count = outputDevices.count
         let nextIndex = ((currentIndex + step) % count + count) % count
         return selectDevice(uid: outputDevices[nextIndex].uid)
+    }
+
+    /// Restores default + system output to a previously saved hardware UID.
+    /// Used by headphone EQ before destroying a CoreAudio tap so sleep/wake cannot inherit a dead aggregate.
+    @discardableResult
+    func restoreDefaultOutput(uid: String) -> Bool {
+        let devices = outputDevices.isEmpty ? backend.fetchOutputDevices() : outputDevices
+        guard let target = devices.first(where: { $0.uid == uid }) else {
+            AppLogger.audio.warning("Cannot restore output UID '\(uid)' — device not present")
+            return false
+        }
+        let success = backend.setDefaultOutputDevice(deviceID: target.id)
+        if success {
+            AppLogger.audio.info("Restored default output to '\(target.name)'")
+        }
+        return success
     }
 
     /// Adjusts default output volume by `delta`, clamped to `[0, 1]`.

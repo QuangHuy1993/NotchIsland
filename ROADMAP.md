@@ -171,3 +171,12 @@ Tài liệu này chia lộ trình xây dựng **NotchIsland** thành **8 giai đ
 - [x] `Sources/App/SettingsView.swift` & `SettingsWindowController.swift`: Tab Chung (Launch at Login + Quyền), Giao diện (1-click Noel/Tết + Auto-Seasonal), Nhạc & Loa, Tiện ích (bật/tắt độc lập từng module).
 - [x] Tạo `scripts/dev_run.sh` (bản Dev Preview Debug nhanh có `Info.plist` + `Themes` + `codesign` để xem trước khi đóng gói Release).
 - [x] Chạy toàn bộ `swift test` (34/34 tests pass, 0 warning) và sẵn sàng đóng gói `./scripts/build_app.sh`.
+
+---
+
+## Phase EQ: Headphone EQ sleep-safe
+
+- [x] Profile T3 Pro / tai dây, match theo UID + tên, Settings **Nhạc & Loa** + toggle Tiện ích.
+- [x] A/B in-app (`AVAudioUnitEQ`, tone sinh trong RAM).
+- [x] EQ cả máy opt-in (Process Tap); `willSleep` restore UID rồi destroy tap; wake delay 1s; 3 lần fail thì tắt.
+- [x] `Tests/PhaseEQTests.swift` — matcher, clamp, restore-before-destroy, teardown idempotent.

@@ -8,6 +8,7 @@ final class NotchWindowController {
 
     private let appState: AppState
     private let audioManager: AudioDeviceManager
+    private let headphoneEQManager: HeadphoneEQManager
     private let calendarManager: CalendarManager
     private let weatherManager: WeatherManager
     private let mediaManager: NowPlayingManager
@@ -39,6 +40,7 @@ final class NotchWindowController {
     init(
         appState: AppState,
         audioManager: AudioDeviceManager,
+        headphoneEQManager: HeadphoneEQManager,
         calendarManager: CalendarManager,
         weatherManager: WeatherManager,
         mediaManager: NowPlayingManager,
@@ -54,6 +56,7 @@ final class NotchWindowController {
     ) {
         self.appState = appState
         self.audioManager = audioManager
+        self.headphoneEQManager = headphoneEQManager
         self.calendarManager = calendarManager
         self.weatherManager = weatherManager
         self.mediaManager = mediaManager
@@ -108,6 +111,7 @@ final class NotchWindowController {
         let rootView = NotchContainerView(
             appState: appState,
             audioManager: audioManager,
+            headphoneEQManager: headphoneEQManager,
             calendarManager: calendarManager,
             weatherManager: weatherManager,
             mediaManager: mediaManager,

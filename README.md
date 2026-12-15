@@ -2,7 +2,7 @@
 
 Ứng dụng Dynamic Island / Notch Utility thuần native cho **macOS Sequoia** (tối ưu cho **MacBook Pro M1 Pro – 120Hz ProMotion**), xây dựng bằng **Swift + SwiftUI + AppKit**.
 
-> **Trạng thái hiện tại:** Đã hoàn tất thiết kế kiến trúc, cấu trúc thư mục và bộ **Antigravity Rules** (`.agents/rules/`). Chưa khởi tạo code triển khai.
+> **Trạng thái hiện tại:** App chạy được trên notch; thêm **EQ theo tai nghe** (T3 Pro / tai dây, A/B, EQ cả máy opt-in) với gỡ CoreAudio tap trước khi ngủ máy.
 
 ---
 
@@ -25,7 +25,8 @@
 6. **Pin Thiết bị Bluetooth:** Hiện nhanh % pin AirPods / chuột / bàn phím khi kết nối.
 7. **System Monitor tối giản:** % CPU, RAM, nhiệt độ, tốc độ mạng (tải lười khi mở).
 8. **Pomodoro / Timer nhanh:** Đếm ngược chuẩn theo `targetEndDate` (không sai lệch khi sleep).
-9. **Seasonal Theme Engine (Giáng Sinh, Tết Âm Lịch...):**
+9. **EQ theo tai nghe:** Tự nhận Bluetooth UGREEN HiTune T3 Pro và jack External Headphones / EH494, preset riêng, nút A/B trên notch. **EQ cả máy mặc định tắt**; khi bật thì Process Tap được destroy và default output trả về UID tai/loa thật trong `willSleep` (không để aggregate sống qua giấc ngủ).
+10. **Seasonal Theme Engine (Giáng Sinh, Tết Âm Lịch...):**
    - Đổi màu nền, bảng màu accent, họa tiết vector (SVG/PDF), sticker Lottie (`.json`) và hiệu ứng tuyết/hoa đào rơi (`Canvas`/`CAEmitterLayer`) đồng bộ theo lịch Dương & Âm lịch VN.
    - Tối ưu tuyệt đối: load lười asset, chỉ chạy hiệu ứng khi Hover/Expanded/Burst, tự động đóng băng 100% khi thu gọn, gập nắp máy/Sleep, khóa màn hình hoặc bật Low Power Mode.
 
@@ -63,7 +64,7 @@ NotchIsland/
 │   │       └── Packs/                         # DefaultTheme, ChristmasTheme, LunarNewYearTheme...
 │   ├── Managers/
 │   │   ├── Media/                             # NowPlayingManager & Hybrid Providers
-│   │   ├── Audio/                             # AudioDeviceManager (CoreAudio)
+│   │   ├── Audio/                             # AudioDeviceManager, HeadphoneEQ (sleep-safe tap)
 │   │   ├── Calendar/                          # LunarCalendarEngine (GMT+7) & EventKitManager
 │   │   ├── Shelf/                             # FileShelfManager & AirDropService
 │   │   ├── HUD/                               # MediaKeyTapManager (CGEventTap)

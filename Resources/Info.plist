@@ -34,5 +34,7 @@
     <string>NotchIsland cần quyền truy cập Lịch để hiển thị sự kiện sắp tới ngay trên thanh Notch.</string>
     <key>NSCalendarsUsageDescription</key>
     <string>NotchIsland cần quyền truy cập Lịch để hiển thị sự kiện sắp tới ngay trên thanh Notch.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>NotchIsland dùng Process Tap để EQ nhạc hệ thống khi bạn bật EQ cả máy. Tap được gỡ trước khi máy ngủ.</string>
 </dict>
 </plist>

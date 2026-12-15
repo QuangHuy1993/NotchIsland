@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let appState = AppState()
     let audioManager = AudioDeviceManager()
+    let headphoneEQManager: HeadphoneEQManager
     let calendarManager = CalendarManager()
     let weatherManager = WeatherManager()
     let mediaManager = NowPlayingManager()
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.powerObserver = power
         self.themeManager = ThemeManager(powerObserver: power)
         self.hudManager = MediaKeyTapManager(audioManager: audioManager)
+        self.headphoneEQManager = HeadphoneEQManager(audioManager: audioManager)
         super.init()
     }
 
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         powerObserver.start()
         audioManager.start()
+        headphoneEQManager.start()
         calendarManager.start()
         if Bundle.main.bundleURL.pathExtension == "app",
            calendarManager.authorizationStatus == .notDetermined {
@@ -69,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 appState: self.appState,
                 themeManager: self.themeManager,
                 audioManager: self.audioManager,
+                headphoneEQManager: self.headphoneEQManager,
                 calendarManager: self.calendarManager,
                 shelfManager: self.shelfManager,
                 hudManager: self.hudManager,
@@ -94,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windowController = NotchWindowController(
             appState: appState,
             audioManager: audioManager,
+            headphoneEQManager: headphoneEQManager,
             calendarManager: calendarManager,
             weatherManager: weatherManager,
             mediaManager: mediaManager,
@@ -126,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pomodoroManager.reset()
         mediaManager.teardown()
         themeManager.teardown()
+        headphoneEQManager.teardown()
         powerObserver.teardown()
         weatherManager.teardown()
         calendarManager.teardown()

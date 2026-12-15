@@ -8,6 +8,7 @@ struct SettingsView: View {
     let appState: AppState
     let themeManager: ThemeManager
     let audioManager: AudioDeviceManager
+    let headphoneEQManager: HeadphoneEQManager
     let calendarManager: CalendarManager
     let shelfManager: FileShelfManager
     let hudManager: MediaKeyTapManager
@@ -29,7 +30,7 @@ struct SettingsView: View {
             modulesTab
                 .tabItem { Label("Tiện ích", systemImage: "square.grid.2x2") }
         }
-        .frame(width: 500, height: 360)
+        .frame(width: 500, height: 420)
         .padding(16)
     }
 
@@ -216,8 +217,93 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            Section("EQ theo tai nghe") {
+                Toggle(
+                    "Bật nhận tai nghe + preset",
+                    isOn: Binding(
+                        get: { headphoneEQManager.isEnabled },
+                        set: { headphoneEQManager.isEnabled = $0 }
+                    )
+                )
+                Toggle(
+                    "EQ cả máy (Process Tap — mặc định tắt)",
+                    isOn: Binding(
+                        get: { headphoneEQManager.isSystemEQEnabled },
+                        set: { headphoneEQManager.isSystemEQEnabled = $0 }
+                    )
+                )
+                Text("EQ cả máy gỡ tap trước khi ngủ máy và trả loa/tai thật về default output. Nếu tap lỗi 3 lần sẽ tự tắt.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                if let device = audioManager.activeDevice {
+                    Picker("Preset cho \(device.name)", selection: Binding(
+                        get: { headphoneEQManager.profileID(for: device) ?? HeadphoneProfile.wiredJack.id },
+                        set: { headphoneEQManager.assignProfile(id: $0, to: device.uid) }
+                    )) {
+                        ForEach(HeadphoneProfile.catalog) { profile in
+                            Text(profile.displayName).tag(profile.id)
+                        }
+                    }
+                }
+
+                bandSliders
+
+                if let error = headphoneEQManager.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private var bandSliders: some View {
+        let profile = headphoneEQManager.activeProfile
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Preamp \(Int(profile.preamp.rounded())) dB")
+                .font(.caption)
+            Slider(
+                value: Binding(
+                    get: { Double(profile.preamp) },
+                    set: { value in
+                        var next = profile
+                        next.preamp = Float(value)
+                        headphoneEQManager.updateActiveProfile(next)
+                    }
+                ),
+                in: -12...0
+            )
+            ForEach(profile.bands) { band in
+                HStack {
+                    Text(bandLabel(band))
+                        .font(.caption)
+                        .frame(width: 120, alignment: .leading)
+                    Slider(
+                        value: Binding(
+                            get: { Double(band.gain) },
+                            set: { value in
+                                var next = profile
+                                if let index = next.bands.firstIndex(where: { $0.id == band.id }) {
+                                    next.bands[index].gain = Float(value)
+                                    headphoneEQManager.updateActiveProfile(next)
+                                }
+                            }
+                        ),
+                        in: -12...12
+                    )
+                }
+            }
+        }
+    }
+
+    private func bandLabel(_ band: HeadphoneEQBand) -> String {
+        let freq = band.frequency >= 1000
+            ? String(format: "%.1fk", band.frequency / 1000)
+            : String(format: "%.0fHz", band.frequency)
+        return "\(freq) \(Int(band.gain.rounded()))dB"
     }
 
     private var modulesTab: some View {
@@ -246,6 +332,10 @@ struct SettingsView: View {
                 Toggle("Pin thiết bị Bluetooth", isOn: Binding(
                     get: { bluetoothManager.isEnabled },
                     set: { bluetoothManager.isEnabled = $0 }
+                ))
+                Toggle("EQ theo tai nghe", isOn: Binding(
+                    get: { headphoneEQManager.isEnabled },
+                    set: { headphoneEQManager.isEnabled = $0 }
                 ))
             }
         }
