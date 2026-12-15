@@ -44,7 +44,7 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         }
         tapID = tapObject
 
-        guard let aggID = createTapAggregateDevice(tapUUID: tapUUID) else {
+        guard let aggID = createTapAggregateDevice(tapUUID: tapUUID, realOutputUID: realOutputUID) else {
             lastError = "Không tạo được Aggregate Device cho Process Tap."
             AppLogger.audio.error("System EQ aggregate device create failed")
             destroyTap()
@@ -58,8 +58,10 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         audioEngine.attach(eq)
 
         do {
+            // Bind the same duplex Aggregate Device (tap input + real headphone output) to both IO nodes
+            // so AUHAL sees Input:Yes | Output:Yes even for output-only Bluetooth headphones.
             try Self.bindHALDevice(aggID, to: audioEngine.inputNode)
-            try Self.bindHALDevice(realDeviceID, to: audioEngine.outputNode)
+            try Self.bindHALDevice(aggID, to: audioEngine.outputNode)
             let inputFormat = audioEngine.inputNode.outputFormat(forBus: 0)
             guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0 else {
                 throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudioUnitErr_FormatNotSupported))
@@ -129,7 +131,10 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         return (tapObject, tapUUID)
     }
 
-    private func createTapAggregateDevice(tapUUID: UUID) -> AudioObjectID? {
+    private func createTapAggregateDevice(tapUUID: UUID, realOutputUID: String) -> AudioObjectID? {
+        let subDeviceEntry: [String: Any] = [
+            kAudioSubDeviceUIDKey: realOutputUID
+        ]
         let tapEntry: [String: Any] = [
             kAudioSubTapUIDKey: tapUUID.uuidString,
             kAudioSubTapDriftCompensationKey: true
@@ -139,6 +144,9 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
             kAudioAggregateDeviceUIDKey: "com.quanghuy.NotchIsland.eqtap.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceIsStackedKey: false,
+            kAudioAggregateDeviceSubDeviceListKey: [subDeviceEntry],
+            kAudioAggregateDeviceMainSubDeviceKey: realOutputUID,
+            kAudioAggregateDeviceClockDeviceKey: realOutputUID,
             kAudioAggregateDeviceTapAutoStartKey: true,
             kAudioAggregateDeviceTapListKey: [tapEntry]
         ]
