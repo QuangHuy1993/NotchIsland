@@ -108,7 +108,7 @@ struct NotchGeometry: Sendable, Equatable {
             : min(max(20, notchSize.height * hScale), 46)
         let compactSize = CGSize(width: max(164, compactWidth), height: compactHeight)
 
-        let idealHeight: CGFloat = 224
+        let idealHeight: CGFloat = 262
         let expandedWidth = min(idealExpandedWidth, safeScreenWidth - 32)
         let expandedHeight = min(idealHeight, safeScreenHeight * 0.45)
         let expandedSize = CGSize(

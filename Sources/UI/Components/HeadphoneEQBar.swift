@@ -25,9 +25,10 @@ struct HeadphoneEQBar: View {
                     Spacer(minLength: 4)
 
                     if eqManager.match.shouldApplyEQ {
-                        chip(eqManager.isABRunning ? "Dừng A/B" : "A/B") {
+                        chip(eqManager.isABRunning ? "Dừng A/B" : "Nghe thử A/B") {
                             eqManager.toggleAB()
                         }
+                        .help("Chuyển đổi qua lại giữa âm thanh gốc (A) và âm thanh đã chỉnh EQ (B) để nghe thử sự khác biệt")
                     }
                 }
 
@@ -39,7 +40,7 @@ struct HeadphoneEQBar: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .background(palette.cardFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
     }

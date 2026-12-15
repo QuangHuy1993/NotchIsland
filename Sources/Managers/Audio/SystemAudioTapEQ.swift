@@ -145,12 +145,17 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         tapID = AudioObjectID(kAudioObjectUnknown)
     }
 
-    private static func bindHALDevice(_ deviceID: AudioDeviceID, to node: AVAudioNode) throws {
-        // `AVAudioNode.audioUnit` is a non-optional HAL instance on macOS 15 (deprecated, still required).
+    private static func bindHALDevice(_ deviceID: AudioDeviceID, to node: AVAudioIONode) throws {
+        guard let audioUnit = node.audioUnit else {
+            throw NSError(
+                domain: NSOSStatusErrorDomain,
+                code: Int(kAudioUnitErr_Uninitialized)
+            )
+        }
         var mutableID = deviceID
         let size = UInt32(MemoryLayout<AudioDeviceID>.size)
         let status = AudioUnitSetProperty(
-            node.audioUnit,
+            audioUnit,
             kAudioOutputUnitProperty_CurrentDevice,
             kAudioUnitScope_Global,
             0,
