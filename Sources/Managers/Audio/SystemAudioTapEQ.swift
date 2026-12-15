@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import CoreAudio
 import Foundation
@@ -96,9 +97,9 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
     }
 
     private func createProcessTap() -> AudioObjectID? {
-        let description = CATapDescription(
-            stereoGlobalTapButExcludeProcesses: [NSNumber(value: ProcessInfo.processInfo.processIdentifier)]
-        )
+        // Exclude our HAL process object (not the raw UNIX pid) or the tap can feedback.
+        let excluded = [audioProcessObjectID(forPID: ProcessInfo.processInfo.processIdentifier)].compactMap { $0 }
+        let description = CATapDescription(stereoGlobalTapButExcludeProcesses: excluded)
         description.name = "NotchIsland Headphone EQ"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
@@ -111,6 +112,30 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
         return tapObject
     }
 
+    private func audioProcessObjectID(forPID pid: pid_t) -> AudioObjectID? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var pidValue = pid
+        var processObject = AudioObjectID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        let qualifierSize = UInt32(MemoryLayout<pid_t>.size)
+        let status = AudioObjectGetPropertyData(
+            AudioObjectID(kAudioObjectSystemObject),
+            &address,
+            qualifierSize,
+            &pidValue,
+            &size,
+            &processObject
+        )
+        guard status == noErr, processObject != kAudioObjectUnknown else {
+            return nil
+        }
+        return processObject
+    }
+
     private func destroyTap() {
         guard tapID != kAudioObjectUnknown else { return }
         let status = AudioHardwareDestroyProcessTap(tapID)
@@ -121,15 +146,11 @@ final class SystemAudioTapEQ: SystemAudioTapControlling {
     }
 
     private static func bindHALDevice(_ deviceID: AudioDeviceID, to node: AVAudioNode) throws {
-        guard let audioUnit = node.audioUnit else {
-            throw NSError(domain: "NotchIsland.EQ", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Missing HAL AudioUnit on AVAudioEngine node"
-            ])
-        }
+        // `AVAudioNode.audioUnit` is a non-optional HAL instance on macOS 15 (deprecated, still required).
         var mutableID = deviceID
         let size = UInt32(MemoryLayout<AudioDeviceID>.size)
         let status = AudioUnitSetProperty(
-            audioUnit,
+            node.audioUnit,
             kAudioOutputUnitProperty_CurrentDevice,
             kAudioUnitScope_Global,
             0,
